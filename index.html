@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="4">
+<meta name="seder-version" content="5">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -240,7 +240,7 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>שבת</h2><div class="card"><label>בלי חזרות בשבת, והרצף לא נשבר<input type="checkbox" id="shabbat" ${s.shabbat?'checked':''}></label></div>
  <h2>יעדים שבועיים</h2><div class="card list"><label>דפים חדשים<input type="number" id="goalNew" min="1" value="${s.goalNew}"></label><label>חזרות על עמודים<input type="number" id="goalRev" min="1" value="${s.goalRev}"></label></div>
  <h2>הוספת ספר או מסכת אישית</h2><div class="card list"><label>שם<input id="cname" maxlength="40"></label><label>מספר הדף האחרון<input type="number" id="cend" min="2" max="300"></label><button data-a="custom">הוסף</button></div>
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div>`}};
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 5</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
