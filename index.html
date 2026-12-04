@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="5">
+<meta name="seder-version" content="6">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -90,13 +90,62 @@ button.pri{background:linear-gradient(135deg,var(--c1),var(--c2))}
 nav a:nth-child(2)[aria-current]{color:var(--c2);background:var(--t2)}
 nav a:nth-child(3)[aria-current]{color:var(--c4);background:var(--t4)}
 nav a:nth-child(4)[aria-current]{color:var(--c3);background:var(--t3)}
+.grid+h2{margin-top:28px}
+.chead{margin:0 0 10px}.chead button{font-size:14px;padding:4px 12px}.done{color:#136c41;font-weight:700;font-size:14px}
+.tiles.three{grid-template-columns:repeat(3,1fr)}.tiles.three .card{padding:12px 8px;text-align:center}
+.grid.counts{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}
+.cnt{display:grid;justify-items:center;gap:0;padding:6px 2px;background:var(--none)}
+.cnt small{font-size:13px;font-weight:600}.cnt b{font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums}
+.pips{display:flex;gap:2px}.pips i{width:5px;height:5px;border-radius:50%;background:#1c223022}.pips i.on{background:currentColor}
+.cnt.h1{background:#e6edff;color:#2a4fb5}.cnt.h2{background:#cbd9ff;color:#223f96}.cnt.h3{background:#d9ccff;color:#4b2a9e}.cnt.h4{background:#7a4fd6;color:#fff}.cnt.h5{background:linear-gradient(135deg,#f6c453,#ef9a3c);color:#3d2400}
+button.danger{background:#ffe5e7;color:#a62b3b}
+#praise{position:fixed;top:38%;inset-inline:24px;margin:auto;width:fit-content;max-width:calc(100% - 48px);text-align:center;direction:rtl;pointer-events:none;z-index:40;background:linear-gradient(135deg,#3565d8,#7a4fd6);color:#fff;font-size:28px;font-weight:700;padding:14px 28px;border-radius:99px;box-shadow:0 12px 32px #3565d855}
+nav a{min-width:0}
+@media (prefers-reduced-motion:no-preference){#praise{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{opacity:0;transform:scale(.5)}}}
 </style>
 <div id="app" lang="he"></div>
 <nav aria-label="ניווט"></nav>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status" hidden></div>
+<div id="praise" role="status" hidden></div>
 <script>
 const SHAS=[['brachot','ברכות',64],['shabbat','שבת',157.5],['eruvin','עירובין',105],['pesachim','פסחים',121.5],['shekalim','שקלים',22.5],['yoma','יומא',88],['sukkah','סוכה',56.5],['beitzah','ביצה',40.5],['rh','ראש השנה',35],['taanit','תענית',31],['megillah','מגילה',32],['mk','מועד קטן',29],['chagigah','חגיגה',27],['yevamot','יבמות',122.5],['ketubot','כתובות',112.5],['nedarim','נדרים',91.5],['nazir','נזיר',66.5],['sotah','סוטה',49.5],['gittin','גיטין',90.5],['kiddushin','קידושין',82.5],['bk','בבא קמא',119.5],['bm','בבא מציעא',119],['bb','בבא בתרא',176.5],['sanhedrin','סנהדרין',113.5],['makkot','מכות',24.5],['shevuot','שבועות',49.5],['az','עבודה זרה',76.5],['horayot','הוריות',14],['zevachim','זבחים',120.5],['menachot','מנחות',110],['chullin','חולין',142],['bechorot','בכורות',61],['arachin','ערכין',34],['temurah','תמורה',34],['keritot','כריתות',28.5],['meilah','מעילה',22],['tamid','תמיד',33.5,25.5],['niddah','נדה',73]];
+const PERAKIM={};`brachot|מאימתי 2,היה קורא 13,מי שמתו 17,תפילת השחר 26,אין עומדין 30,כיצד מברכין 35,שלשה שאכלו 45,אלו דברים 51,הרואה 54
+shabbat|יציאות השבת 2,במה מדליקין 20,כירה 36,במה טומנין 47,במה בהמה 51,במה אשה 57,כלל גדול 67,המוציא יין 76,אמר רבי עקיבא 82,המצניע 90,הזורק 96,הבונה 102,האורג 105,שמונה שרצים 107,אלו קשרים 111,כל כתבי 115,כל הכלים 122,מפנין 126,רבי אליעזר דמילה 130,תולין 137,נוטל 141,חבית 143,שואל 148,מי שהחשיך 153
+eruvin|מבוי 2,עושין פסין 17,בכל מערבין 26,מי שהוציאוהו 41,כיצד מעברין 52,הדר 61,חלון 76,כיצד משתתפין 82,כל גגות 89,המוצא תפילין 95
+pesachim|אור לארבעה עשר 2,כל שעה 21,אלו עוברין 42,מקום שנהגו 50,תמיד נשחט 58,אלו דברים 65,כיצד צולין 74,האשה 87,מי שהיה 92,ערבי פסחים 99
+yoma|שבעת ימים 2,בראשונה 22,אמר להם הממונה 28,טרף בקלפי 39,הוציאו לו 47,שני שעירי 62,בא לו 68,יום הכיפורים 73
+sukkah|סוכה 2,הישן 20,לולב הגזול 29,לולב וערבה 42,החליל 50
+beitzah|ביצה 2,יום טוב 15,אין צדין 23,המביא 29,משילין 35
+rh|ארבעה ראשי שנים 2,אם אינן מכירין 22,ראוהו בית דין 25,יום טוב 29
+taanit|מאימתי 2,סדר תעניות כיצד 15,סדר תעניות אלו 18,בשלשה פרקים 26
+megillah|מגילה נקראת 2,הקורא למפרע 17,הקורא עומד 21,בני העיר 25
+mk|משקין 2,מי שהפך 11,ואלו מגלחין 13
+chagigah|הכל חייבין 2,אין דורשין 11,חומר בקודש 20
+yevamot|חמש עשרה נשים 2,כיצד 17,ארבעה אחין 26,החולץ 35,רבן גמליאל 50,הבא על יבמתו 53,אלמנה לכהן גדול 66,הערל 70,יש מותרות 84,האשה רבה 87,נושאין על האנוסה 97,מצות חליצה 101,בית שמאי 107,חרש 112,האשה שלום 114,האשה בתרא 119
+ketubot|בתולה נשאת 2,האשה שנתארמלה 15,אלו נערות 29,נערה שנתפתתה 41,אף על פי 54,מציאת האשה 65,המדיר 70,האשה שנפלו 78,הכותב 83,מי שהיה נשוי 90,אלמנה ניזונת 95,הנושא 101,שני דייני 104
+nedarim|כל כנויי 2,ואלו מותרין 13,ארבעה נדרים 20,אין בין המודר 32,השותפין 45,הנודר מן המבושל 49,הנודר מן הירק 54,קונם יין 60,רבי אליעזר 64,נערה המאורסה 66,ואלו נדרים 79
+sotah|המקנא 2,היה מביא 14,היה נוטל 19,ארוסה 23,כשם שהמים 27,מי שקינא 31,אלו נאמרין 32,משוח מלחמה 42,עגלה ערופה 44
+gittin|המביא גט קמא 2,המביא גט תנינא 15,כל הגט 24,השולח 32,הניזקין 48,האומר 62,מי שאחזו 67,הזורק 77,המגרש 82
+kiddushin|האשה נקנית 2,האיש מקדש 41,האומר 58,עשרה יוחסין 69
+bk|ארבעה אבות 2,כיצד הרגל 17,המניח 27,שור שנגח ד׳ וה׳ 36,שור שנגח את הפרה 46,הכונס 55,מרובה 62,החובל 83,הגוזל עצים 93,הגוזל ומאכיל 111
+bm|שנים אוחזין 2,אלו מציאות 21,המפקיד 33,הזהב 44,איזהו נשך 60,השוכר את האומנין 75,השוכר את הפועלים 83,השואל 94,המקבל 103,הבית והעלייה 116
+bb|השותפין 2,לא יחפור 17,חזקת הבתים 28,המוכר את הבית 61,המוכר את הספינה 73,המוכר פירות 92,בית כור 102,יש נוחלין 108,מי שמת 139,גט פשוט 160
+sanhedrin|דיני ממונות 2,כהן גדול 18,זה בורר 23,אחד דיני ממונות 32,היו בודקין 40,נגמר הדין 42,ארבע מיתות 49,בן סורר ומורה 68,הנשרפין 75,אלו הן הנחנקין 84,חלק 90
+makkot|כיצד העדים 2,אלו הן הגולין 7,אלו הן הלוקין 13
+shevuot|שבועות שתים 2,ידיעות הטומאה 14,שבועות שתים בתרא 19,שבועת העדות 30,שבועת הפקדון 36,שבועת הדיינין 38,כל הנשבעין 44,ארבעה שומרין 49
+az|לפני אידיהן 2,אין מעמידין 22,כל הצלמים 40,רבי ישמעאל 49,השוכר 62
+horayot|הורו בית דין 2,הורה כהן משיח 6,כהן משיח 9
+zevachim|כל הזבחים 2,כל הזבחים שקבלו דמן 15,כל הפסולין 31,בית שמאי 36,איזהו מקומן 47,קדשי קדשים 58,חטאת העוף 66,כל הזבחים שנתערבו 70,המזבח מקדש 83,כל התדיר 89,דם חטאת 92,טבול יום 98,השוחט והמעלה 106,פרת חטאת 112
+menachot|כל המנחות 2,הקומץ את המנחה 13,הקומץ רבה 17,התכלת 38,כל המנחות באות מצה 52,רבי ישמעאל 63,אלו מנחות 72,התודה 76,כל קרבנות הצבור 83,שתי מדות 87,שתי הלחם 94,המנחות והנסכים 100,הרי עלי עשרון 104
+chullin|הכל שוחטין 2,השוחט 27,אלו טרפות 42,בהמה המקשה 68,אותו ואת בנו 78,כסוי הדם 83,גיד הנשה 89,כל הבשר 103,העור והרוטב 117,הזרוע 130,ראשית הגז 135,שילוח הקן 138
+bechorot|הלוקח עובר חמורו 2,הלוקח עובר פרתו 13,הלוקח בהמה 19,עד כמה 26,כל פסולי המוקדשין 31,על אלו מומין 37,מומין אלו 43,יש בכור 46,מעשר בהמה 53
+arachin|הכל מעריכין 2,אין נערכין 7,יש בערכין 13,השג יד 17,האומר משקלי 19,שום היתומים 21,אין מקדישין 24,המקדיש שדהו 27,המוכר שדהו 29
+temurah|הכל ממירין 2,יש בקרבנות 14,אלו קדשים 17,ולד חטאת 21,כיצד מערימין 24,כל האסורין 28,יש בקדשי מזבח 31
+keritot|שלשים ושש 2,ארבעה מחוסרי כפרה 8,אמרו לו 11,ספק אכל חלב 17,דם שחיטה 20,המביא אשם 23
+meilah|קדשי קדשים 2,חטאת העוף 8,ולד חטאת 10,קדשי מזבח 15,הנהנה 18,השליח 20
+tamid|בשלשה מקומות 25,ראוהו אחיו 28,אמר להם הממונה 30,לא היו כופתין 30,אמר להם הממונה בתרא 32,החלו עולין 33,בזמן שכהן גדול 33
+niddah|שמאי 2,כל היד 13,המפלת 21,בנות כותים 31,יוצא דופן 40,בא סימן 48,דם הנדה 54,הרואה כתם 57,האשה שהיא עושה 59,תינוקת 64`.split('\n').forEach(l=>{const[k,v]=l.split('|');PERAKIM[k]=v.split(',').map(x=>{const i=x.lastIndexOf(' ');return[x.slice(0,i),+x.slice(i+1)]})});
 /* end: N = daf N עמוד א, N.5 = daf N עמוד ב */
 const $=s=>document.querySelector(s), app=$('#app');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -111,7 +160,7 @@ const when=d=>{const n=diff(d,today());return n===0?'היום':n===1?'מחר':n=
 const isShabbat=d=>new Date(d+'T12:00').getDay()===6;
 const work=d=>S.settings.shabbat&&isShabbat(d)?add(d,1):d;
 const dueIn=n=>work(add(today(),n));
-const DEF={iv:[1,3,7,14,30,90],modes:{},custom:[],goalNew:5,goalRev:20,cur:'brachot',shabbat:true,plan:null,u:0};
+const DEF={iv:[1,3,7,14,30,90],modes:{},custom:[],goalNew:5,goalRev:20,cur:'brachot',shabbat:true,praise:true,plan:null,u:0};
 let S={settings:{...DEF},m:{}};
 const KEY='seder-v1';
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.settings)S={settings:{...DEF,...x.settings},m:x.m||{}}}catch(e){}
@@ -150,9 +199,10 @@ function nextDays(u,r){const iv=S.settings.iv,at=i=>iv[Math.min(i,iv.length-1)];
 let undo=null;
 function change(id,fn,msg){const before=JSON.stringify(S.m[id]||{units:{}});if(!S.m[id])S.m[id]={units:{},u:0};fn(S.m[id].units);touch(id);
  undo=()=>{S.m[id]=JSON.parse(before);touch(id);render();drawSheet()};render();drawSheet();if(msg)toast(msg,true)}
-function learn(id,keys,date){change(id,U=>{for(const k of keys)if(!U[k])U[k]={l:date,s:0,d:work(add(date,S.settings.iv[0])),h:[],n:''}},'הלימוד נשמר: '+title(id,keys))}
+function learn(id,keys,date){const t=tr(id),full=()=>chapters(t).filter(c=>c.label&&keysOf(t,c.dafs).every(k=>units(id)[k])).map(c=>c.label),before=full();
+ setTimeout(()=>{const f=full().filter(l=>!before.includes(l));praise(f.length?(f.length===1?`הדרן עלך! סיימת ${f[0]}`:'הדרן עלך! שכוייח על הפרקים'):'')});change(id,U=>{for(const k of keys)if(!U[k])U[k]={l:date,s:0,d:work(add(date,S.settings.iv[0])),h:[],n:''}},'הלימוד נשמר: '+(keys.length>2?`${keys.length} עמודים`:title(id,keys)))}
 function review(id,keys,r){let next;change(id,U=>{for(const k of keys){const u=U[k];if(!u)continue;const[s,n]=nextDays(u,r),t=today();
-  u.h.push([t,r,t<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=s;u.d=work(add(t,n));next=u.d}});toast('נשמר. החזרה הבאה '+when(next),true)}
+  u.h.push([t,r,t<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=s;u.d=work(add(t,n));next=u.d}});toast('נשמר. החזרה הבאה '+when(next),true);praise()}
 let tt;function toast(m,u){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">ביטול</button>':''}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
 
 /* ---- derived ---- */
@@ -165,7 +215,34 @@ function stats(){const T=today(),week=add(T,-new Date().getDay()),month=T.slice(
  for(const t of tractates())for(const[k,u]of Object.entries(units(t[0]))){x.am++;if(!u.b)x.days.add(u.l);if(u.l>=week&&!u.b)x.newW+=.5;
    if(status(u)===3)x.good++;if(u.h.length&&u.h[u.h.length-1][1]==='h')x.weak++;
    for(const[d,,on]of u.h){x.rev++;x.days.add(d);if(on)x.ontime++;if(d>=week)x.revW++;if(d.startsWith(month))x.revM++;if(d===T)x.doneT++}}
+ x.sched=x.rev;for(const t of tractates())for(const a of Object.values(free(t[0])))for(const d of a){x.rev++;x.days.add(d);if(d>=week)x.revW++;if(d.startsWith(month))x.revM++;if(d===T)x.doneT++}
  let d=x.days.has(T)?T:add(T,-1);if(S.settings.shabbat&&isShabbat(d)&&!x.days.has(d))d=add(d,-1);x.streak=0;while(x.days.has(d)||(S.settings.shabbat&&isShabbat(d)&&x.days.size)){if(x.days.has(d))x.streak++;d=add(d,-1)}return x}
+
+/* ---- chapters, counts, praise ---- */
+/* a daf where a chapter starts is listed under the new chapter; chapters sharing a daf are merged */
+function chapters(t){const all=dafim(t),p=PERAKIM[t[0]];if(!p)return[{label:'',dafs:all}];const g=[];
+ p.forEach(([name,start],i)=>{const label=`פרק ${heb(i+1)} · ${name}`,last=g[g.length-1];if(last&&last.start===start)last.label+=` / ${name}`;else g.push({label,start})});
+ g.forEach((c,i)=>c.dafs=all.filter(d=>d>=c.start&&(!g[i+1]||d<g[i+1].start)));return g.filter(c=>c.dafs.length)}
+const free=id=>(S.m[id]&&S.m[id].c)||{};
+const countOf=(id,k)=>(units(id)[k]?units(id)[k].h.length:0)+(free(id)[k]||[]).length;
+const keysOf=(t,dafs)=>amudim(t).filter(k=>dafs.includes(parseInt(k)));
+const PRAISE=['שכוייח!','עלה והצלח!','יישר כוח!','חזק וברוך!','אשריך!','מחיל אל חיל!','תזכה למצוות!','כן ירבו!'];
+let pt;function praise(msg){if(!S.settings.praise&&!msg)return;const el=$('#praise');el.textContent=msg||PRAISE[Math.random()*PRAISE.length|0];el.hidden=true;void el.offsetWidth;el.hidden=false;clearTimeout(pt);pt=setTimeout(()=>el.hidden=true,msg?2600:1500)}
+function mark(id,keys,dir){const T=today();let done=0;change(id,U=>{const doc=S.m[id];if(!doc.c)doc.c={};
+ for(const k of keys){const u=U[k];
+  if(dir>0){done++;if(u){const[st,n]=nextDays(u,'m');u.h.push([T,'m',T<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=st;u.d=dueIn(n)}else{const a=doc.c[k]||(doc.c[k]=[]);a.push(T);if(a.length>200)a.shift()}}
+  else if((doc.c[k]||[]).length){doc.c[k].pop();done++}else if(u&&u.h.length){u.h.pop();done++}}});
+ if(!done)return toast('אין כאן חזרות להוריד.');toast(dir>0?'החזרה נספרה':'הורדה חזרה אחת',true);if(dir>0)praise()}
+let sub=false;
+function countView(){const t=tr(S.settings.cur),id=t[0],all=amudim(t),per=mode(id)==='amud',total=all.reduce((n,k)=>n+countOf(id,k),0),touched=all.filter(k=>countOf(id,k)).length,min=Math.min(...all.map(k=>countOf(id,k)));
+ const tile=(ks,label,aria)=>{const c=ks.map(k=>countOf(id,k)),n=Math.min(...c),partial=Math.max(...c)>n;
+  return `<button class="cnt h${Math.min(5,n)}" data-a="count" data-id="${id}" data-k="${ks}" aria-label="${aria}, ${n} חזרות"><small>${label}</small><b>${n}${partial?'+':''}</b><span class="pips">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</span></button>`};
+ return `<h1>מניין חזרות</h1><p><label><span>מסכת</span><select id="cur">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
+ <div class="tiles three"><div class="card"><div class="num">${total}</div><div class="mute">חזרות על עמודים</div></div><div class="card"><div class="num">${Math.round(touched/all.length*100)}%</div><div class="mute">מהמסכת נחזר</div></div><div class="card"><div class="num">${min}</div><div class="mute">מחזורים שלמים</div></div></div>
+ <div class="row" style="justify-content:center;margin:14px 0 4px"><button data-a="sub" data-v="0" aria-pressed="${!sub}">＋ הוספת חזרה</button><button data-a="sub" data-v="1" aria-pressed="${sub}">－ תיקון</button></div>
+ <p class="mute" style="text-align:center">לחיצה על דף ${sub?'מורידה':'מוסיפה'} חזרה אחת. לא חייבים לסמן קודם שלמדת.</p>
+ ${chapters(t).map(c=>{const ks=keysOf(t,c.dafs),m=Math.min(...ks.map(k=>countOf(id,k)));return `${c.label?`<h2>${esc(c.label)}</h2>`:'<h2>דפי המסכת</h2>'}<div class="row chead"><span class="mute">כל הפרק נחזר ${m} פעמים לפחות</span><button data-a="count" data-id="${id}" data-k="${ks}">${sub?'－ מכל הפרק':'＋ לכל הפרק'}</button></div>
+ <div class="grid counts">${per?ks.map(k=>tile([k],heb(parseInt(k))+(k.endsWith('a')?'.':':'),`דף ${heb(parseInt(k))} עמוד ${k.endsWith('a')?'א':'ב'}`)).join(''):c.dafs.map(d=>tile(keysOf(t,[d]),heb(d),`דף ${heb(d)}`)).join('')}</div>`}).join('')}`}
 
 /* ---- views ---- */
 function studyDays(a,b){let n=0;for(let d=a;d<=b;d=add(d,1))if(!(S.settings.shabbat&&isShabbat(d)))n++;return n}
@@ -191,6 +268,7 @@ function spread(){const before=JSON.stringify(S.m),late=items().filter(i=>i.d<to
  for(const i of late){const d=dueIn(n/8|0);for(const k of i.keys)S.m[i.id].units[k].d=d;n+=i.keys.length;ids.add(i.id)}
  ids.forEach(touch);undo=()=>{const old=JSON.parse(before);ids.forEach(id=>{S.m[id]=old[id];touch(id)});render()};render();toast('החזרות פוזרו, 8 עמודים ביום',true)}
 function chart(){const c={};for(const t of tractates())for(const u of Object.values(units(t[0])))for(const h of u.h)c[h[0]]=(c[h[0]]||0)+1;
+ for(const t of tractates())for(const a of Object.values(free(t[0])))for(const d of a)c[d]=(c[d]||0)+1;
  const days=[...Array(14)].map((_,i)=>add(today(),i-13)),max=Math.max(1,...days.map(d=>c[d]||0));
  return `<div class="card"><div class="chart">${days.map(d=>`<div title="${+d.slice(8)}.${+d.slice(5,7)}: ${c[d]||0} חזרות"><span>${c[d]||''}</span><i style="height:${(c[d]||0)/max*78}%"></i><span>${+d.slice(8)}</span></div>`).join('')}</div><div class="mute">מספר עמודים שחזרת עליהם בכל יום. התאריך הימני ביותר הוא הישן ביותר.</div></div>`}
 const rateRow=(id,keys)=>{const u=units(id)[keys[0]];return `<div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="rate" data-id="${id}" data-k="${keys}" data-r="${r}">${l}<small>${when(dueIn(nextDays(u,r)[1]))}</small></button>`).join('')}</div>`};
@@ -203,7 +281,7 @@ home(){const due=items().filter(i=>i.d<=today()),x=stats(),d=new Date();let hd='
  return `<div class="hero"><div class="row"><div><div class="mute">${hd} · ${d.toLocaleDateString('he-IL')}</div><h1>הסדר שלי</h1>
  <div>${!x.am?'עוד לא סימנת לימוד.':left?`<b>${left}</b> עמודים ממתינים לחזרה`:'אין חזרות שממתינות להיום.'}</div>${x.streak?`<span class="streak">${x.streak===1?'רצף של יום אחד':`רצף של ${x.streak} ימים`}</span>`:''}</div>
  <div class="ring" style="--p:${pct}" role="img" aria-label="בוצעו ${x.doneT} מתוך ${all} עמודים היום"><div>${x.doneT}/${all}<small>היום</small></div></div></div></div>
- ${!x.am?'<div class="card"><h3>מתחילים כאן</h3><p>בוחרים מסכת, לוחצים על דף ומסמנים שלמדת אותו. החזרה הראשונה תופיע כאן ביום שנקבע.</p><a href="#learn"><button class="pri">בחירת מסכת ודף</button></a></div>':''}
+ ${!x.am&&!x.rev?'<div class="card"><h3>מתחילים כאן</h3><p>בוחרים מסכת, לוחצים על דף ומסמנים שלמדת אותו. החזרה הראשונה תופיע כאן ביום שנקבע.</p><a href="#learn"><button class="pri">בחירת מסכת ודף</button></a></div>':''}
  ${due.length?'<p><button class="pri" style="width:100%" data-a="session">התחל חזרה רצופה</button></p>':''}
  ${due.length?'<h2>המשימה הבאה</h2>'+itemCard(due[0],true)+(due.length>1?`<p><a href="#reviews"><button>לכל ${due.length} החזרות</button></a></p>`:''):''}
  ${planCard()}${x.am||S.settings.plan?nextCard():''}<h2>השבוע</h2><div class="tiles">${goal('דפים חדשים',x.newW,S.settings.goalNew)}${goal('חזרות על עמודים',x.revW,S.settings.goalRev)}</div>`},
@@ -211,7 +289,8 @@ learn(){const t=tr(S.settings.cur),U=units(t[0]),all=amudim(t),n=all.filter(k=>U
  return `<div class="row"><h1>הלימוד שלי</h1><a href="#notes">מחברת חידושים</a></div><p><label><span>מסכת</span><select id="cur">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===t[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
  <div class="mute">${n} מתוך ${all.length} עמודים נלמדו</div><div class="bar"><i style="width:${n/all.length*100}%"></i></div>
  <div class="legend">${['לא נלמד','נלמד','ממתין לחזרה','שולט היטב'].map((l,i)=>`<span><b class="s${i}"></b>${l}</span>`).join('')}</div>
- <div class="grid">${dafim(t).map(d=>`<button class="daf" data-a="open" data-id="${t[0]}" data-daf="${d}" aria-label="דף ${heb(d)}">${['a','b'].map(s=>all.includes(d+s)?`<i class="s${status(U[d+s])}"></i>`:'<i></i>').join('')}<span>${heb(d)}</span></button>`).join('')}</div>
+ ${chapters(t).map(c=>{const ks=keysOf(t,c.dafs),m=ks.filter(k=>!U[k]);return `${c.label?`<h2>${esc(c.label)}</h2><div class="row chead"><span class="mute">${ks.length-m.length} מתוך ${ks.length} עמודים נלמדו</span>${m.length?`<button data-a="learn" data-id="${t[0]}" data-k="${m}">למדתי את הפרק</button>`:'<span class="done">✓ הושלם</span>'}</div>`:''}
+ <div class="grid">${c.dafs.map(d=>`<button class="daf" data-a="open" data-id="${t[0]}" data-daf="${d}" aria-label="דף ${heb(d)}">${['a','b'].map(s=>all.includes(d+s)?`<i class="s${status(U[d+s])}"></i>`:'<i></i>').join('')}<span>${heb(d)}</span></button>`).join('')}</div>`}).join('')}
  <h2>חזרתי על כמה דפים</h2><div class="card list"><label>מדף<input type="number" id="rfrom" min="2"></label><label>עד דף<input type="number" id="rto" min="2"></label>
  <div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="range" data-r="${r}">${l}</button>`).join('')}</div></div>
  <h2>סימון חומר שכבר למדת</h2><div class="card list"><label><span>מדף (מספר)</span><input type="number" id="from" min="2" placeholder="2"></label><label><span>עד דף</span><input type="number" id="to" min="2" placeholder="10"></label>
@@ -221,9 +300,10 @@ reviews(){const all=items(),T=today(),late=all.filter(i=>i.d<T),now=all.filter(i
  return `<h1>חזרות</h1>${late.length>1?'<div class="card row" style="margin-top:12px"><div class="mute">הצטברו חזרות? אפשר לחלק אותן על כמה ימים.</div><button data-a="spread">פזר איחורים</button></div>':''}${all.length?'':'<p class="mute">אחרי שתסמן לימוד ראשון, החזרות יופיעו כאן.</p>'}${sec('באיחור',late,true)}${sec('להיום',now,true)}${sec('בהמשך',fut,false)}`},
 stats(){const x=stats(),tile=(v,l)=>`<div class="card"><div class="num">${v}</div><div class="mute">${l}</div></div>`;
  const per=tractates().map(t=>[t,Object.keys(units(t[0])).length,amudim(t).length]).filter(p=>p[1]);
- return `<h1>ההתקדמות שלי</h1><p></p><div class="tiles">${tile(x.am/2,'דפים שנלמדו')}${tile(x.rev,'חזרות על עמודים')}${tile(x.revM,'חזרות החודש')}${tile(x.streak,'ימי רצף')}${tile(x.rev?Math.round(x.ontime/x.rev*100)+'%':'–','חזרות בזמן')}${tile(x.am?(x.rev/x.am).toFixed(1):'–','ממוצע חזרות לעמוד')}${tile(x.good,'עמודים בשליטה טובה')}${tile(x.weak,'עמודים לחיזוק')}</div>
+ return `<h1>ההתקדמות שלי</h1><p></p><div class="tiles">${tile(x.am/2,'דפים שנלמדו')}${tile(x.rev,'חזרות על עמודים')}${tile(x.revM,'חזרות החודש')}${tile(x.streak,'ימי רצף')}${tile(x.sched?Math.round(x.ontime/x.sched*100)+'%':'–','חזרות בזמן')}${tile(x.am?(x.rev/x.am).toFixed(1):'–','ממוצע חזרות לעמוד')}${tile(x.good,'עמודים בשליטה טובה')}${tile(x.weak,'עמודים לחיזוק')}</div>
  <h2>14 הימים האחרונים</h2>${chart()}
  <h2>לפי מסכת</h2><div class="list">${per.length?per.map(([t,n,a])=>`<div class="card"><div class="row"><b>${esc(t[1])}</b><span class="mute">${n/2} דפים · ${Math.round(n/a*100)}%${n===a?' · הושלמה':''}</span></div><div class="bar"><i style="width:${n/a*100}%"></i></div></div>`).join(''):'<p class="mute">עדיין אין נתונים.</p>'}</div>`},
+count:countView,
 plan(){const p=S.settings.plan,id=p?p.id:S.settings.cur,t=tr(id);
  return `<h1>הספק בקיאות</h1><p class="mute">היעד מחושב לפי ימי לימוד עד התאריך שתבחר.</p><div class="card list">
  <label>מסכת<select id="pid">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label>
@@ -240,11 +320,13 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>שבת</h2><div class="card"><label>בלי חזרות בשבת, והרצף לא נשבר<input type="checkbox" id="shabbat" ${s.shabbat?'checked':''}></label></div>
  <h2>יעדים שבועיים</h2><div class="card list"><label>דפים חדשים<input type="number" id="goalNew" min="1" value="${s.goalNew}"></label><label>חזרות על עמודים<input type="number" id="goalRev" min="1" value="${s.goalRev}"></label></div>
  <h2>הוספת ספר או מסכת אישית</h2><div class="card list"><label>שם<input id="cname" maxlength="40"></label><label>מספר הדף האחרון<input type="number" id="cend" min="2" max="300"></label><button data-a="custom">הוסף</button></div>
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 5</p>`}};
+ <h2>מחמאות</h2><div class="card"><label>להציג "שכוייח" אחרי לימוד וחזרה<input type="checkbox" id="praiseOn" ${s.praise?'checked':''}></label></div>
+ <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 6</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
- app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',plan:'home'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
+ app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',plan:'home'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
 
 /* ---- daf sheet ---- */
 let open=null,et;
@@ -290,12 +372,18 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='range'){const t=tr(S.settings.cur),f=+$('#rfrom').value,to=+$('#rto').value,U=units(t[0]),T=today();
   const ks=inRange(t,f,to).filter(x=>U[x]&&!(U[x].h.length&&U[x].h[U[x].h.length-1][0]===T));
   if(!f||!to||!ks.length)return toast('אין בטווח הזה דפים שנלמדו ועוד לא נחזרו היום.');
-  document.activeElement.blur();change(t[0],W=>ks.forEach(x=>{const u=W[x],[st,n]=nextDays(u,r);u.h.push([T,r,T<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=st;u.d=dueIn(n)}),`נשמרה חזרה על ${ks.length} עמודים`)}
+  document.activeElement.blur();change(t[0],W=>ks.forEach(x=>{const u=W[x],[st,n]=nextDays(u,r);u.h.push([T,r,T<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=st;u.d=dueIn(n)}),`נשמרה חזרה על ${ks.length} עמודים`);praise()}
  else if(a==='saveplan'){const t=tr($('#pid').value),f=+$('#pfrom').value,to=+$('#pto').value,date=$('#pdate').value,all=inRange(t,f,to);
   if(!all.length||!date||date<today())return toast('בדוק את טווח הדפים ואת תאריך היעד.');
   S.settings.plan={id:t[0],from:f,to,date,start:today(),base:all.filter(k=>units(t[0])[k]).length};touch('settings');document.activeElement.blur();location.hash='home'}
  else if(a==='noplan'){S.settings.plan=null;touch('settings');location.hash='home'}
  else if(a==='spread')spread()
+ else if(a==='count')mark(id,keys,sub?-1:1)
+ else if(a==='sub'){sub=b.dataset.v==='1';render()}
+ else if(a==='resetone'||a==='resetall'){if(armed!==a){armed=a;b.textContent='לחץ שוב כדי לאפס';return}armed=null;
+  const ids=a==='resetone'?[S.settings.cur]:Object.keys(S.m),old=JSON.stringify(S);
+  for(const i of ids){S.m[i]={units:{}};touch(i)}if(a==='resetall'){S.settings={...DEF,modes:{},custom:S.settings.custom};touch('settings')}
+  undo=()=>{const o=JSON.parse(old);S.settings=o.settings;touch('settings');for(const i of ids){S.m[i]=o.m[i]||{units:{}};touch(i)}render()};b.blur();render();toast('האיפוס בוצע',true)}
  else if(a==='later')change(id,U=>keys.forEach(x=>U[x].d=dueIn(1)),'החזרה נדחתה')
  else if(a==='clear'){if(armed!==k){armed=k;b.textContent='לחץ שוב למחיקה';return}armed=null;change(id,U=>keys.forEach(x=>delete U[x]),'הסימון נמחק')}
  else if(a==='undo'){$('#toast').hidden=true;undo&&undo();undo=null}
@@ -311,16 +399,18 @@ const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s);
 function restore(x){const set={...DEF,...x.settings};
  set.iv=(set.iv||[]).map(Number).filter(n=>n>=1);if(!set.iv.length)set.iv=DEF.iv;
  set.custom=(set.custom||[]).filter(c=>/^c\d+$/.test(c.id)&&c.end<=301).map(c=>({id:c.id,name:String(c.name),end:+c.end}));
- set.goalNew=+set.goalNew||5;set.shabbat=set.shabbat!==false;
+ set.goalNew=+set.goalNew||5;set.shabbat=set.shabbat!==false;set.praise=set.praise!==false;
  const q=set.plan;set.plan=q&&isDate(q.date)&&isDate(q.start)&&/^[a-z0-9]+$/.test(q.id)?{id:q.id,from:+q.from,to:+q.to,date:q.date,start:q.start,base:+q.base||0}:null;set.goalRev=+set.goalRev||20;const m={};
  for(const[id,doc]of Object.entries(x.m)){if(!/^[a-z0-9]+$/.test(id))continue;const U={};
   for(const[k,u]of Object.entries(doc.units||{}))if(/^\d+[ab]$/.test(k)&&isDate(u.l)&&isDate(u.d))U[k]={b:u.b?1:0,l:u.l,d:u.d,s:+u.s||0,n:String(u.n||''),h:(u.h||[]).filter(h=>isDate(h[0])).map(h=>[h[0],['e','m','h'].includes(h[1])?h[1]:'m',h[2]?1:0])};
-  m[id]={units:U}}
+  const c={};for(const[k,a]of Object.entries(doc.c||{}))if(/^\d+[ab]$/.test(k)&&Array.isArray(a))c[k]=a.filter(isDate);
+  m[id]={units:U,c}}
  for(const id of Object.keys(S.m))if(!m[id])m[id]={units:{}};
  S={settings:set,m};for(const id of Object.keys(m))touch(id);touch('settings')}
 document.addEventListener('input',e=>{if(e.target.id==='q')for(const c of app.querySelectorAll('.note'))c.hidden=!c.textContent.includes(e.target.value.trim())});
 document.addEventListener('change',async e=>{const t=e.target,s=S.settings;
  if(t.id==='cur'){s.cur=t.value;touch('settings');t.blur();render()}
+ else if(t.id==='praiseOn'){s.praise=t.checked;touch('settings')}
  else if(t.id==='shabbat'){s.shabbat=t.checked;touch('settings')}
  else if(t.id==='pid'){const d=dafim(tr(t.value));$('#pfrom').value=d[0];$('#pto').value=d[d.length-1]}
  else if(t.id==='ld'&&open)open.date=t.value||today();
