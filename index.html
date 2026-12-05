@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="6">
+<meta name="seder-version" content="7">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -102,6 +102,9 @@ button.danger{background:#ffe5e7;color:#a62b3b}
 #praise{position:fixed;top:38%;inset-inline:24px;margin:auto;width:fit-content;max-width:calc(100% - 48px);text-align:center;direction:rtl;pointer-events:none;z-index:40;background:linear-gradient(135deg,#3565d8,#7a4fd6);color:#fff;font-size:28px;font-weight:700;padding:14px 28px;border-radius:99px;box-shadow:0 12px 32px #3565d855}
 nav a{min-width:0}
 @media (prefers-reduced-motion:no-preference){#praise{animation:pop .45s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{opacity:0;transform:scale(.5)}}}
+.skiprev{width:100%;margin-top:6px;font-size:14px;background:none;border-color:var(--line);color:var(--mute)}
+.text{font-family:"Frank Ruhl Libre","David",serif;line-height:1.9;text-align:justify;margin-top:14px;overflow-wrap:anywhere}.text p{margin:0 0 .6em}
+button:disabled{opacity:.35;cursor:default}
 </style>
 <div id="app" lang="he"></div>
 <nav aria-label="ניווט"></nav>
@@ -160,7 +163,7 @@ const when=d=>{const n=diff(d,today());return n===0?'היום':n===1?'מחר':n=
 const isShabbat=d=>new Date(d+'T12:00').getDay()===6;
 const work=d=>S.settings.shabbat&&isShabbat(d)?add(d,1):d;
 const dueIn=n=>work(add(today(),n));
-const DEF={iv:[1,3,7,14,30,90],modes:{},custom:[],goalNew:5,goalRev:20,cur:'brachot',shabbat:true,praise:true,plan:null,u:0};
+const DEF={iv:[1,3,7,14,30,90],modes:{},custom:[],goalNew:5,goalRev:20,cur:'brachot',shabbat:true,praise:true,adaptive:true,plan:null,u:0};
 let S={settings:{...DEF},m:{}};
 const KEY='seder-v1';
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.settings)S={settings:{...DEF,...x.settings},m:x.m||{}}}catch(e){}
@@ -172,7 +175,7 @@ const dafim=t=>[...new Set(amudim(t).map(a=>parseInt(a)))];
 const units=id=>(S.m[id]&&S.m[id].units)||{};
 const mode=id=>S.settings.modes[id]||'mix';
 const title=(id,keys)=>`${tr(id)[1]} ${heb(parseInt(keys[0]))}${keys.length>1?'':keys[0].endsWith('a')?' ע״א':' ע״ב'}`;
-const status=u=>!u?0:u.d<=today()?2:(u.s>=4&&u.h.length&&u.h[u.h.length-1][1]!=='h')?3:1;
+const status=u=>!u?0:u.x?3:u.d<=today()?2:(u.s>=4&&u.h.length&&u.h[u.h.length-1][1]!=='h')?3:1;
 
 /* ---- storage ---- */
 let col=null, store='local', timers={}, chain={};
@@ -194,21 +197,22 @@ async function cloud(){
 
 /* ---- scheduling ---- */
 function nextDays(u,r){const iv=S.settings.iv,at=i=>iv[Math.min(i,iv.length-1)];
+ if(!S.settings.adaptive){const s=u.s+1;return[s,at(s)]}
  if(r==='h'){const s=Math.max(0,u.s-1);return[s,Math.max(1,Math.round(at(s)/2))]}
  const s=u.s+1;return[s,r==='e'?Math.max(at(s)+1,Math.round(at(s)*1.4)):at(s)]}
 let undo=null;
 function change(id,fn,msg){const before=JSON.stringify(S.m[id]||{units:{}});if(!S.m[id])S.m[id]={units:{},u:0};fn(S.m[id].units);touch(id);
  undo=()=>{S.m[id]=JSON.parse(before);touch(id);render();drawSheet()};render();drawSheet();if(msg)toast(msg,true)}
-function learn(id,keys,date){const t=tr(id),full=()=>chapters(t).filter(c=>c.label&&keysOf(t,c.dafs).every(k=>units(id)[k])).map(c=>c.label),before=full();
- setTimeout(()=>{const f=full().filter(l=>!before.includes(l));praise(f.length?(f.length===1?`הדרן עלך! סיימת ${f[0]}`:'הדרן עלך! שכוייח על הפרקים'):'')});change(id,U=>{for(const k of keys)if(!U[k])U[k]={l:date,s:0,d:work(add(date,S.settings.iv[0])),h:[],n:''}},'הלימוד נשמר: '+(keys.length>2?`${keys.length} עמודים`:title(id,keys)))}
+function learn(id,keys,date,x){const t=tr(id),full=()=>chapters(t).filter(c=>c.label&&keysOf(t,c.dafs).every(k=>units(id)[k])).map(c=>c.label),before=full();
+ setTimeout(()=>{const f=full().filter(l=>!before.includes(l));praise(f.length?(f.length===1?`הדרן עלך! סיימת ${f[0]}`:'הדרן עלך! שכוייח על הפרקים'):'')});change(id,U=>{for(const k of keys)if(!U[k])U[k]={l:date,s:0,d:work(add(date,S.settings.iv[0])),h:[],n:'',x:x?1:0}},'הלימוד נשמר: '+(keys.length>2?`${keys.length} עמודים`:title(id,keys)))}
 function review(id,keys,r){let next;change(id,U=>{for(const k of keys){const u=U[k];if(!u)continue;const[s,n]=nextDays(u,r),t=today();
   u.h.push([t,r,t<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=s;u.d=work(add(t,n));next=u.d}});toast('נשמר. החזרה הבאה '+when(next),true);praise()}
 let tt;function toast(m,u){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">ביטול</button>':''}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
 
 /* ---- derived ---- */
 function items(){const out=[];for(const t of tractates()){const U=units(t[0]),done={};
-  for(const k of amudim(t)){const u=U[k];if(!u||done[k])continue;let keys=[k];const o=parseInt(k)+'b';
-   if(mode(t[0])!=='amud'&&k.endsWith('a')&&U[o]&&U[o].d===u.d&&U[o].s===u.s){keys.push(o);done[o]=1}
+  for(const k of amudim(t)){const u=U[k];if(!u||u.x||done[k])continue;let keys=[k];const o=parseInt(k)+'b';
+   if(mode(t[0])!=='amud'&&k.endsWith('a')&&U[o]&&!U[o].x&&U[o].d===u.d&&U[o].s===u.s){keys.push(o);done[o]=1}
    out.push({id:t[0],keys,d:u.d,n:u.h.length})}}
  return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:0)}
 function stats(){const T=today(),week=add(T,-new Date().getDay()),month=T.slice(0,7),x={am:0,rev:0,good:0,weak:0,newW:0,revW:0,revM:0,doneT:0,ontime:0,days:new Set()};
@@ -267,11 +271,41 @@ function nextCard(){const i=planInfo(),use=i&&i.left.length,t=use?i.t:tr(S.setti
 function spread(){const before=JSON.stringify(S.m),late=items().filter(i=>i.d<today()),ids=new Set();let n=0;
  for(const i of late){const d=dueIn(n/8|0);for(const k of i.keys)S.m[i.id].units[k].d=d;n+=i.keys.length;ids.add(i.id)}
  ids.forEach(touch);undo=()=>{const old=JSON.parse(before);ids.forEach(id=>{S.m[id]=old[id];touch(id)});render()};render();toast('החזרות פוזרו, 8 עמודים ביום',true)}
+/* ---- gemara text (Sefaria) ---- */
+const SEF={brachot:'Berakhot',shabbat:'Shabbat',eruvin:'Eruvin',pesachim:'Pesachim',yoma:'Yoma',sukkah:'Sukkah',beitzah:'Beitzah',rh:'Rosh_Hashanah',taanit:'Taanit',megillah:'Megillah',mk:'Moed_Katan',chagigah:'Chagigah',yevamot:'Yevamot',ketubot:'Ketubot',nedarim:'Nedarim',nazir:'Nazir',sotah:'Sotah',gittin:'Gittin',kiddushin:'Kiddushin',bk:'Bava_Kamma',bm:'Bava_Metzia',bb:'Bava_Batra',sanhedrin:'Sanhedrin',makkot:'Makkot',shevuot:'Shevuot',az:'Avodah_Zarah',horayot:'Horayot',zevachim:'Zevachim',menachot:'Menachot',chullin:'Chullin',bechorot:'Bekhorot',arachin:'Arakhin',temurah:'Temurah',keritot:'Keritot',meilah:'Meilah',tamid:'Tamid',niddah:'Niddah'};
+const LAYERS=[['g','גמרא',''],['r','רש״י','Rashi_on_'],['t','תוספות','Tosafot_on_']];
+let rd=null,fs=21;try{fs=+localStorage.getItem('seder-fs')||21}catch(e){}
+const texts={};
+const refOf=()=>(LAYERS.find(l=>l[0]===rd.layer)[2])+SEF[rd.id]+'.'+rd.k;
+/* only bare formatting tags survive; everything else is shown as text or dropped */
+const clean=h=>esc(String(h).replace(/&nbsp;|&thinsp;/g,' ').replace(/<(\/?)([a-z]+)[^>]*>/gi,'<$1$2>').replace(/<(?!\/?(b|strong|big|small|br)>)\/?[a-z]+>/gi,'')).replace(/&lt;(\/?(?:b|strong|big|small|br))&gt;/gi,'<$1>').replace(/&amp;(?=[a-z#0-9]+;)/gi,'&');
+const idb=(mode,fn)=>new Promise(res=>{try{const o=indexedDB.open('seder-texts',1);o.onupgradeneeded=()=>o.result.createObjectStore('t');o.onerror=()=>res();
+ o.onsuccess=()=>{const q=fn(o.result.transaction('t',mode).objectStore('t'));q.onsuccess=()=>res(q.result);q.onerror=()=>res()}}catch(e){res()}});
+async function loadText(ref){if(texts[ref]&&!texts[ref].error)return;texts[ref]={loading:true};
+ try{let d=await idb('readonly',st=>st.get(ref));
+  if(!d){const c=new AbortController(),to=setTimeout(()=>c.abort(),15000);const r=await fetch('https://www.sefaria.org/api/texts/'+ref+'?context=0&commentary=0&pad=0',{signal:c.signal});clearTimeout(to);
+   if(!r.ok)throw 0;const j=await r.json();if(j.he===undefined)throw 0;
+   d={he:[j.he].flat(3).filter(Boolean),v:j.heVersionTitle||'',lic:j.license||j.heLicense||''};if(d.he.length)idb('readwrite',st=>st.put(d,ref))}
+  texts[ref]=d}catch(e){texts[ref]={error:true}}
+ if(route()==='read')render()}
+function readView(){if(!rd)return `<h1>גמרא</h1><p class="mute">בוחרים דף במסך הלימוד ולוחצים "לימוד מתוך הטקסט".</p><p><a href="#learn">למסך הלימוד</a></p>`;
+ const t=tr(rd.id),all=amudim(t),i=all.indexOf(rd.k),ref=refOf(),d=texts[ref],u=units(rd.id)[rd.k];
+ if(!d)setTimeout(()=>loadText(ref));
+ const url='https://www.sefaria.org.il/'+ref+'?lang=he';
+ const body=!d||d.loading?'<p class="mute">טוען את הטקסט…</p>':d.error?`<div class="card list"><div>לא הצלחתי לטעון את הטקסט. צריך אינטרנט בפעם הראשונה שפותחים דף, ויש סינונים שחוסמים.</div><button data-a="retry">נסה שוב</button>${window.AndroidBridge?'':`<a href="${url}" target="_blank" rel="noopener">פתח את הדף באתר ספריא</a>`}</div>`
+  :!d.he.length?'<p class="mute">אין כאן טקסט לעמוד הזה.</p>':`<article class="text" style="font-size:${fs}px">${d.he.map(x=>`<p>${clean(x)}</p>`).join('')}</article><p class="mute">מקור: ספריא${d.v?' · '+esc(d.v):''}${d.lic?' · רישיון '+esc(d.lic):''}</p>`;
+ const nav=`<div class="row"><button data-a="turn" data-v="-1" ${i>0?'':'disabled'}>→ הקודם</button><button data-a="turn" data-v="1" ${i<all.length-1?'':'disabled'}>הבא ←</button></div>`;
+ return `<div class="row"><a href="#learn">חזרה לרשימה</a><div><button data-a="font" data-v="-2" aria-label="הקטן טקסט">א−</button> <button data-a="font" data-v="2" aria-label="הגדל טקסט">א+</button></div></div>
+ <h1 style="text-align:center;margin:8px 0">${esc(title(rd.id,[rd.k]))}</h1>
+ <div class="row" style="justify-content:center;margin-bottom:10px">${LAYERS.map(([k,l])=>`<button data-a="layer" data-v="${k}" aria-pressed="${rd.layer===k}">${l}</button>`).join('')}</div>${nav}${body}
+ <div class="card list" style="margin:16px 0">${u?`<button class="pri" data-a="count" data-v="1" data-id="${rd.id}" data-k="${rd.k}">חזרתי על העמוד</button><div class="mute">נספרו ${countOf(rd.id,rd.k)} חזרות</div>`:`<button class="pri" data-a="learn" data-id="${rd.id}" data-k="${rd.k}">למדתי את העמוד</button><button data-a="count" data-id="${rd.id}" data-k="${rd.k}">רק לספור חזרה</button>`}</div>${nav}`}
+function openText(id,k){rd={id,k,layer:'g'};open=null;drawSheet();if(location.hash==='#read')render();else location.hash='read'}
+
 function chart(){const c={};for(const t of tractates())for(const u of Object.values(units(t[0])))for(const h of u.h)c[h[0]]=(c[h[0]]||0)+1;
  for(const t of tractates())for(const a of Object.values(free(t[0])))for(const d of a)c[d]=(c[d]||0)+1;
  const days=[...Array(14)].map((_,i)=>add(today(),i-13)),max=Math.max(1,...days.map(d=>c[d]||0));
  return `<div class="card"><div class="chart">${days.map(d=>`<div title="${+d.slice(8)}.${+d.slice(5,7)}: ${c[d]||0} חזרות"><span>${c[d]||''}</span><i style="height:${(c[d]||0)/max*78}%"></i><span>${+d.slice(8)}</span></div>`).join('')}</div><div class="mute">מספר עמודים שחזרת עליהם בכל יום. התאריך הימני ביותר הוא הישן ביותר.</div></div>`}
-const rateRow=(id,keys)=>{const u=units(id)[keys[0]];return `<div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="rate" data-id="${id}" data-k="${keys}" data-r="${r}">${l}<small>${when(dueIn(nextDays(u,r)[1]))}</small></button>`).join('')}</div>`};
+const rateRow=(id,keys)=>{const u=units(id)[keys[0]];return `<div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="rate" data-id="${id}" data-k="${keys}" data-r="${r}">${l}<small>${when(dueIn(nextDays(u,r)[1]))}</small></button>`).join('')}</div><button class="skiprev" data-a="exempt" data-id="${id}" data-k="${keys}">אני זוכר היטב, בלי חזרות</button>`};
 const itemCard=(i,rate)=>`<div class="card"><div class="row"><div><h3>${esc(title(i.id,i.keys))}</h3><div class="mute">חזרה ${i.n+1} · ${when(i.d)}</div></div>
  <div class="row">${rate?`<button data-a="later" data-id="${i.id}" data-k="${i.keys}">דחה</button>`:''}<button data-a="open" data-id="${i.id}" data-daf="${parseInt(i.keys[0])}">פתח</button></div></div>${rate?rateRow(i.id,i.keys):''}</div>`;
 const goal=(l,v,g)=>`<div class="card"><div class="mute">${l}</div><div class="num">${v}</div><div class="mute">מתוך ${g} בשבוע</div><div class="bar"><i style="width:${Math.min(100,v/g*100)}%"></i></div></div>`;
@@ -294,7 +328,7 @@ learn(){const t=tr(S.settings.cur),U=units(t[0]),all=amudim(t),n=all.filter(k=>U
  <h2>חזרתי על כמה דפים</h2><div class="card list"><label>מדף<input type="number" id="rfrom" min="2"></label><label>עד דף<input type="number" id="rto" min="2"></label>
  <div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="range" data-r="${r}">${l}</button>`).join('')}</div></div>
  <h2>סימון חומר שכבר למדת</h2><div class="card list"><label><span>מדף (מספר)</span><input type="number" id="from" min="2" placeholder="2"></label><label><span>עד דף</span><input type="number" id="to" min="2" placeholder="10"></label>
- <div class="mute">החזרות הראשונות יתפזרו על פני הימים הבאים, 4 עמודים ביום.</div><button data-a="bulk">סמן כנלמדו</button></div>`},
+ <div class="mute">החזרות הראשונות יתפזרו על פני הימים הבאים, 4 עמודים ביום.</div><label>אני זוכר אותם, בלי חזרות<input type="checkbox" id="bulkx"></label><button data-a="bulk">סמן כנלמדו</button></div>`},
 reviews(){const all=items(),T=today(),late=all.filter(i=>i.d<T),now=all.filter(i=>i.d===T),fut=all.filter(i=>i.d>T);
  const sec=(h,l,r)=>l.length?`<h2>${h} (${l.length})</h2><div class="list">${l.slice(0,60).map(i=>itemCard(i,r)).join('')}</div>${l.length>60?`<p class="mute">ועוד ${l.length-60}</p>`:''}`:'';
  return `<h1>חזרות</h1>${late.length>1?'<div class="card row" style="margin-top:12px"><div class="mute">הצטברו חזרות? אפשר לחלק אותן על כמה ימים.</div><button data-a="spread">פזר איחורים</button></div>':''}${all.length?'':'<p class="mute">אחרי שתסמן לימוד ראשון, החזרות יופיעו כאן.</p>'}${sec('באיחור',late,true)}${sec('להיום',now,true)}${sec('בהמשך',fut,false)}`},
@@ -303,6 +337,7 @@ stats(){const x=stats(),tile=(v,l)=>`<div class="card"><div class="num">${v}</di
  return `<h1>ההתקדמות שלי</h1><p></p><div class="tiles">${tile(x.am/2,'דפים שנלמדו')}${tile(x.rev,'חזרות על עמודים')}${tile(x.revM,'חזרות החודש')}${tile(x.streak,'ימי רצף')}${tile(x.sched?Math.round(x.ontime/x.sched*100)+'%':'–','חזרות בזמן')}${tile(x.am?(x.rev/x.am).toFixed(1):'–','ממוצע חזרות לעמוד')}${tile(x.good,'עמודים בשליטה טובה')}${tile(x.weak,'עמודים לחיזוק')}</div>
  <h2>14 הימים האחרונים</h2>${chart()}
  <h2>לפי מסכת</h2><div class="list">${per.length?per.map(([t,n,a])=>`<div class="card"><div class="row"><b>${esc(t[1])}</b><span class="mute">${n/2} דפים · ${Math.round(n/a*100)}%${n===a?' · הושלמה':''}</span></div><div class="bar"><i style="width:${n/a*100}%"></i></div></div>`).join(''):'<p class="mute">עדיין אין נתונים.</p>'}</div>`},
+read:readView,
 count:countView,
 plan(){const p=S.settings.plan,id=p?p.id:S.settings.cur,t=tr(id);
  return `<h1>הספק בקיאות</h1><p class="mute">היעד מחושב לפי ימי לימוד עד התאריך שתבחר.</p><div class="card list">
@@ -318,15 +353,16 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>שיטת מעקב: ${esc(t[1])}</h2><div class="row" style="justify-content:flex-start">${[['daf','לפי דף'],['amud','לפי עמוד'],['mix','משולב']].map(([m,l])=>`<button data-a="mode" data-m="${m}" aria-pressed="${mode(t[0])===m}">${l}</button>`).join('')}</div><p class="mute">המסכת נבחרת במסך הלימוד.</p>
  <h2>מרווחי חזרה (ימים)</h2><input id="iv" dir="ltr" value="${s.iv.join(', ')}" aria-label="מרווחי חזרה" style="width:100%"><p class="mute">כל מרווח נספר מהחזרה הקודמת. "זכרתי היטב" מאריך אותו, "שכחתי הרבה" מקצר.</p>
  <h2>שבת</h2><div class="card"><label>בלי חזרות בשבת, והרצף לא נשבר<input type="checkbox" id="shabbat" ${s.shabbat?'checked':''}></label></div>
+ <h2>השפעת הדירוג</h2><div class="card"><label>הדירוג "כמה זכרתי" משנה את מועד החזרה הבאה<input type="checkbox" id="adaptive" ${s.adaptive?'checked':''}></label><div class="mute">כשהאפשרות כבויה, החזרות נקבעות לפי המרווחים הקבועים בלבד. הדירוג עדיין נשמר לנתונים.</div></div>
  <h2>יעדים שבועיים</h2><div class="card list"><label>דפים חדשים<input type="number" id="goalNew" min="1" value="${s.goalNew}"></label><label>חזרות על עמודים<input type="number" id="goalRev" min="1" value="${s.goalRev}"></label></div>
  <h2>הוספת ספר או מסכת אישית</h2><div class="card list"><label>שם<input id="cname" maxlength="40"></label><label>מספר הדף האחרון<input type="number" id="cend" min="2" max="300"></label><button data-a="custom">הוסף</button></div>
  <h2>מחמאות</h2><div class="card"><label>להציג "שכוייח" אחרי לימוד וחזרה<input type="checkbox" id="praiseOn" ${s.praise?'checked':''}></label></div>
  <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 6</p>`}};
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 7</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
- app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',plan:'home'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
+ app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',read:'learn',plan:'home'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
 
 /* ---- daf sheet ---- */
 let open=null,et;
@@ -335,19 +371,21 @@ function drawSheet(){const v=$('#veil');if(!open){v.hidden=true;return}if(v.hidd
  if($('#sheet').contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA')return;
  if(open.session)return drawSession();
  const{id,daf}=open,t=tr(id),U=units(id),keys=amudim(t).filter(k=>parseInt(k)===daf),m=mode(id),missing=keys.filter(k=>!U[k]);
- const same=keys.length===2&&!missing.length&&U[keys[0]].d===U[keys[1]].d&&U[keys[0]].s===U[keys[1]].s;
+ const same=keys.length===2&&!missing.length&&U[keys[0]].d===U[keys[1]].d&&U[keys[0]].s===U[keys[1]].s&&!U[keys[0]].x===!U[keys[1]].x;
  const block=ks=>{const u=U[ks[0]],name=ks.length>1?'הדף כולו':ks[0].endsWith('a')?'עמוד א׳':'עמוד ב׳';
-  if(!u)return `<div class="card row"><b>${name}</b><button data-a="learn" data-id="${id}" data-k="${ks}">סמן שלמדתי</button></div>`;
+  if(!u)return `<div class="card row"><b>${name}</b><div class="row"><button data-a="learn" data-id="${id}" data-k="${ks}">סמן שלמדתי</button><button data-a="learnx" data-id="${id}" data-k="${ks}">למדתי, בלי חזרות</button></div></div>`;
+  if(ks.every(k=>U[k]&&U[k].x))return `<div class="card"><h3>${name}</h3><div class="mute">נלמד ${new Date(u.l+'T12:00').toLocaleDateString('he-IL')} · מסומן כזכור היטב, בלי חזרות</div>
+  <p style="margin:10px 0"><textarea data-note="${ks}" id="n${ks[0]}" placeholder="סימנים לדף, הערות וחידושים">${esc(u.n||'')}</textarea></p><div class="row"><button data-a="resume" data-id="${id}" data-k="${ks}">החזר ללוח החזרות</button><button data-a="clear" data-id="${id}" data-k="${ks}">מחק את הסימון</button></div></div>`;
   return `<div class="card"><h3>${name}</h3><div class="mute">נלמד ${new Date(u.l+'T12:00').toLocaleDateString('he-IL')} · ${u.h.length} חזרות${u.h.length?' · אחרונה '+new Date(u.h[u.h.length-1][0]+'T12:00').toLocaleDateString('he-IL'):''} · הבאה ${when(u.d)}</div>
   <div class="mute" style="margin-top:8px">חזרתי עכשיו:</div>${rateRow(id,ks)}
   <p style="margin:10px 0 4px"><textarea data-note="${ks}" id="n${ks[0]}" placeholder="סימנים לדף, הערות וחידושים">${esc(u.n||'')}</textarea></p><button data-a="clear" data-id="${id}" data-k="${ks}">מחק את הסימון</button></div>`};
  let body='';
- if(missing.length&&(m!=='amud')&&keys.length>1)body+=`<label><span>תאריך הלימוד</span><input type="date" id="ld" value="${open.date}" max="${today()}"></label><button class="pri" data-a="learn" data-id="${id}" data-k="${missing}">${missing.length===2?'למדתי את כל הדף':'למדתי את העמוד שנשאר'}</button>`;
+ if(missing.length&&(m!=='amud')&&keys.length>1)body+=`<label><span>תאריך הלימוד</span><input type="date" id="ld" value="${open.date}" max="${today()}"></label><button class="pri" data-a="learn" data-id="${id}" data-k="${missing}">${missing.length===2?'למדתי את כל הדף':'למדתי את העמוד שנשאר'}</button><button data-a="learnx" data-id="${id}" data-k="${missing}">למדתי ואני זוכר, בלי חזרות</button>`;
  else if(missing.length)body+=`<label><span>תאריך הלימוד</span><input type="date" id="ld" value="${open.date}" max="${today()}"></label>`;
  if(m==='daf'){const have=keys.filter(k=>U[k]);if(have.length)body+=block(have)}
  else if(m==='mix'&&same)body+=open.split?keys.map(k=>block([k])).join(''):block(keys)+'<button data-a="split">הצג כל עמוד בנפרד</button>';
  else body+=keys.map(k=>block([k])).join('');
- $('#sheet').innerHTML=`<div class="row"><h2 style="margin:0">${esc(t[1])} דף ${heb(daf)}</h2><button data-a="close">סגור</button></div>${body}`}
+ $('#sheet').innerHTML=`<div class="row"><h2 style="margin:0">${esc(t[1])} דף ${heb(daf)}</h2><button data-a="close">סגור</button></div>${SEF[id]?`<button class="pri" data-a="text" data-id="${id}" data-k="${keys[0]}">לימוד מתוך הטקסט</button>`:''}${body}`}
 
 function drawSession(){const l=open.session,i=l[open.i];
  if(!i){$('#sheet').innerHTML=`<h2>סיימת את החזרות</h2><p>עברת על ${l.length} פריטים.</p><button class="pri" data-a="close">סגור</button>`;return}
@@ -356,7 +394,7 @@ function drawSession(){const l=open.session,i=l[open.i];
  <div class="bar"><i style="width:${open.i/l.length*100}%"></i></div><h2 style="justify-content:center;margin:20px 0 0">${esc(title(i.id,i.keys))}</h2>
  <p class="mute" style="text-align:center">נסה להיזכר בעל פה: במה עוסק הדף ומה מהלך הסוגיה</p>
  ${open.shown?`<div class="card" style="white-space:pre-wrap;overflow-wrap:anywhere">${notes.length?esc(notes.join('\n')):'עוד לא כתבת סימנים לדף הזה. אפשר להוסיף במסך הדף.'}</div>`:'<button data-a="reveal">הצג את הסימנים שלי</button>'}
- ${rateRow(i.id,i.keys)}<button data-a="skip">דלג</button>`}
+ ${SEF[i.id]?`<button data-a="text" data-id="${i.id}" data-k="${i.keys[0]}">פתח את הגמרא (יוצא מהחזרה הרצופה)</button>`:''}${rateRow(i.id,i.keys)}<button data-a="skip">דלג</button>`}
 /* ---- events ---- */
 let armed=null;
 document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;return drawSheet()}
@@ -365,6 +403,14 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='close'){open=null;drawSheet()}
  else if(a==='split'){open.split=true;drawSheet()}
  else if(a==='learn'){const d=(open&&$('#ld')&&$('#ld').value)||today();learn(id,keys,d>today()?today():d)}
+ else if(a==='text')openText(id,keys[0])
+ else if(a==='layer'){rd.layer=b.dataset.v;render()}
+ else if(a==='turn'){const all=amudim(tr(rd.id));rd.k=all[all.indexOf(rd.k)+Number(b.dataset.v)]||rd.k;render();scrollTo(0,0)}
+ else if(a==='font'){fs=Math.min(34,Math.max(16,fs+Number(b.dataset.v)));try{localStorage.setItem('seder-fs',fs)}catch(e){}render()}
+ else if(a==='retry'){delete texts[refOf()];render()}
+ else if(a==='learnx'){const d=(open&&$('#ld')&&$('#ld').value)||today();learn(id,keys,d>today()?today():d,true)}
+ else if(a==='exempt'){const inS=open&&open.session;if(inS){open.i++;open.shown=false}change(id,U=>keys.forEach(x=>{if(U[x])U[x].x=1}),'סומן: בלי חזרות');if(inS){const f=undo;undo=()=>{if(open&&open.session)open.i--;f()}}praise()}
+ else if(a==='resume')change(id,U=>keys.forEach(x=>{if(U[x]){U[x].x=0;U[x].d=dueIn(1)}}),'חזר ללוח החזרות')
  else if(a==='rate'){if(open&&open.session){open.i++;open.shown=false}review(id,keys,r);if(open&&open.session){const f=undo;undo=()=>{if(open&&open.session)open.i--;f()}}}
  else if(a==='session'){open={session:items().filter(i=>i.d<=today()),i:0};drawSheet()}
  else if(a==='reveal'){open.shown=true;drawSheet()}
@@ -378,7 +424,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
   S.settings.plan={id:t[0],from:f,to,date,start:today(),base:all.filter(k=>units(t[0])[k]).length};touch('settings');document.activeElement.blur();location.hash='home'}
  else if(a==='noplan'){S.settings.plan=null;touch('settings');location.hash='home'}
  else if(a==='spread')spread()
- else if(a==='count')mark(id,keys,sub?-1:1)
+ else if(a==='count')mark(id,keys,route()!=='read'&&sub?-1:1)
  else if(a==='sub'){sub=b.dataset.v==='1';render()}
  else if(a==='resetone'||a==='resetall'){if(armed!==a){armed=a;b.textContent='לחץ שוב כדי לאפס';return}armed=null;
   const ids=a==='resetone'?[S.settings.cur]:Object.keys(S.m),old=JSON.stringify(S);
@@ -390,7 +436,7 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='mode'){S.settings.modes[S.settings.cur]=b.dataset.m;touch('settings');render()}
  else if(a==='bulk'){const t=tr(S.settings.cur),f=+$('#from').value,to=+$('#to').value,U=units(t[0]);
   const ks=amudim(t).filter(x=>parseInt(x)>=f&&parseInt(x)<=to&&!U[x]);if(!f||!to||!ks.length)return toast('אין דפים חדשים בטווח הזה. בדוק את המספרים.');
-  document.activeElement.blur();change(t[0],W=>ks.forEach((x,i)=>W[x]={b:1,l:today(),s:0,d:dueIn(1+(i/4|0)),h:[],n:''}),`סומנו ${ks.length} עמודים`)}
+  const nox=$('#bulkx').checked?1:0;document.activeElement.blur();change(t[0],W=>ks.forEach((x,i)=>W[x]={x:nox,b:1,l:today(),s:0,d:dueIn(1+(i/4|0)),h:[],n:''}),`סומנו ${ks.length} עמודים`)}
  else if(a==='custom'){const name=$('#cname').value.trim(),end=Math.floor(+$('#cend').value);if(!name||!(end>=2&&end<=300))return toast('צריך שם ומספר דף בין 2 ל־300.');
   S.settings.custom.push({id:'c'+Date.now(),name,end:end+.5});touch('settings');document.activeElement.blur();render();toast('נוסף לרשימת המסכתות')}
  else if(a==='export'){const data=JSON.stringify(S);if(window.AndroidBridge)return AndroidBridge.saveBackup('seder-backup-'+today()+'.json',data);const dl=window.claude&&await claude.use('downloads');
@@ -399,10 +445,10 @@ const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s);
 function restore(x){const set={...DEF,...x.settings};
  set.iv=(set.iv||[]).map(Number).filter(n=>n>=1);if(!set.iv.length)set.iv=DEF.iv;
  set.custom=(set.custom||[]).filter(c=>/^c\d+$/.test(c.id)&&c.end<=301).map(c=>({id:c.id,name:String(c.name),end:+c.end}));
- set.goalNew=+set.goalNew||5;set.shabbat=set.shabbat!==false;set.praise=set.praise!==false;
+ set.goalNew=+set.goalNew||5;set.shabbat=set.shabbat!==false;set.praise=set.praise!==false;set.adaptive=set.adaptive!==false;
  const q=set.plan;set.plan=q&&isDate(q.date)&&isDate(q.start)&&/^[a-z0-9]+$/.test(q.id)?{id:q.id,from:+q.from,to:+q.to,date:q.date,start:q.start,base:+q.base||0}:null;set.goalRev=+set.goalRev||20;const m={};
  for(const[id,doc]of Object.entries(x.m)){if(!/^[a-z0-9]+$/.test(id))continue;const U={};
-  for(const[k,u]of Object.entries(doc.units||{}))if(/^\d+[ab]$/.test(k)&&isDate(u.l)&&isDate(u.d))U[k]={b:u.b?1:0,l:u.l,d:u.d,s:+u.s||0,n:String(u.n||''),h:(u.h||[]).filter(h=>isDate(h[0])).map(h=>[h[0],['e','m','h'].includes(h[1])?h[1]:'m',h[2]?1:0])};
+  for(const[k,u]of Object.entries(doc.units||{}))if(/^\d+[ab]$/.test(k)&&isDate(u.l)&&isDate(u.d))U[k]={x:u.x?1:0,b:u.b?1:0,l:u.l,d:u.d,s:+u.s||0,n:String(u.n||''),h:(u.h||[]).filter(h=>isDate(h[0])).map(h=>[h[0],['e','m','h'].includes(h[1])?h[1]:'m',h[2]?1:0])};
   const c={};for(const[k,a]of Object.entries(doc.c||{}))if(/^\d+[ab]$/.test(k)&&Array.isArray(a))c[k]=a.filter(isDate);
   m[id]={units:U,c}}
  for(const id of Object.keys(S.m))if(!m[id])m[id]={units:{}};
@@ -411,6 +457,7 @@ document.addEventListener('input',e=>{if(e.target.id==='q')for(const c of app.qu
 document.addEventListener('change',async e=>{const t=e.target,s=S.settings;
  if(t.id==='cur'){s.cur=t.value;touch('settings');t.blur();render()}
  else if(t.id==='praiseOn'){s.praise=t.checked;touch('settings')}
+ else if(t.id==='adaptive'){s.adaptive=t.checked;touch('settings')}
  else if(t.id==='shabbat'){s.shabbat=t.checked;touch('settings')}
  else if(t.id==='pid'){const d=dafim(tr(t.value));$('#pfrom').value=d[0];$('#pto').value=d[d.length-1]}
  else if(t.id==='ld'&&open)open.date=t.value||today();
