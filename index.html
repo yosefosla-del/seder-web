@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="7">
+<meta name="seder-version" content="14">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -105,6 +105,7 @@ nav a{min-width:0}
 .skiprev{width:100%;margin-top:6px;font-size:14px;background:none;border-color:var(--line);color:var(--mute)}
 .text{font-family:"Frank Ruhl Libre","David",serif;line-height:1.9;text-align:justify;margin-top:14px;overflow-wrap:anywhere}.text p{margin:0 0 .6em}
 button:disabled{opacity:.35;cursor:default}
+.cnt em{font-style:normal;font-size:10px;opacity:.85;white-space:nowrap}
 </style>
 <div id="app" lang="he"></div>
 <nav aria-label="ניווט"></nav>
@@ -228,24 +229,38 @@ function chapters(t){const all=dafim(t),p=PERAKIM[t[0]];if(!p)return[{label:'',d
  p.forEach(([name,start],i)=>{const label=`פרק ${heb(i+1)} · ${name}`,last=g[g.length-1];if(last&&last.start===start)last.label+=` / ${name}`;else g.push({label,start})});
  g.forEach((c,i)=>c.dafs=all.filter(d=>d>=c.start&&(!g[i+1]||d<g[i+1].start)));return g.filter(c=>c.dafs.length)}
 const free=id=>(S.m[id]&&S.m[id].c)||{};
-const countOf=(id,k)=>(units(id)[k]?units(id)[k].h.length:0)+(free(id)[k]||[]).length;
+/* learning counts as the first time, every review adds one */
+const countOf=(id,k)=>(units(id)[k]?1+units(id)[k].h.length:0)+(free(id)[k]||[]).length;
 const keysOf=(t,dafs)=>amudim(t).filter(k=>dafs.includes(parseInt(k)));
 const PRAISE=['שכוייח!','עלה והצלח!','יישר כוח!','חזק וברוך!','אשריך!','מחיל אל חיל!','תזכה למצוות!','כן ירבו!'];
 let pt;function praise(msg){if(!S.settings.praise&&!msg)return;const el=$('#praise');el.textContent=msg||PRAISE[Math.random()*PRAISE.length|0];el.hidden=true;void el.offsetWidth;el.hidden=false;clearTimeout(pt);pt=setTimeout(()=>el.hidden=true,msg?2600:1500)}
 function mark(id,keys,dir){const T=today();let done=0;change(id,U=>{const doc=S.m[id];if(!doc.c)doc.c={};
  for(const k of keys){const u=U[k];
   if(dir>0){done++;if(u){const[st,n]=nextDays(u,'m');u.h.push([T,'m',T<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=st;u.d=dueIn(n)}else{const a=doc.c[k]||(doc.c[k]=[]);a.push(T);if(a.length>200)a.shift()}}
-  else if((doc.c[k]||[]).length){doc.c[k].pop();done++}else if(u&&u.h.length){u.h.pop();done++}}});
- if(!done)return toast('אין כאן חזרות להוריד.');toast(dir>0?'החזרה נספרה':'הורדה חזרה אחת',true);if(dir>0)praise()}
-let sub=false;
-function countView(){const t=tr(S.settings.cur),id=t[0],all=amudim(t),per=mode(id)==='amud',total=all.reduce((n,k)=>n+countOf(id,k),0),touched=all.filter(k=>countOf(id,k)).length,min=Math.min(...all.map(k=>countOf(id,k)));
- const tile=(ks,label,aria)=>{const c=ks.map(k=>countOf(id,k)),n=Math.min(...c),partial=Math.max(...c)>n;
-  return `<button class="cnt h${Math.min(5,n)}" data-a="count" data-id="${id}" data-k="${ks}" aria-label="${aria}, ${n} חזרות"><small>${label}</small><b>${n}${partial?'+':''}</b><span class="pips">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</span></button>`};
+  else if((doc.c[k]||[]).length){doc.c[k].pop();done++}else if(u&&u.h.length){u.h.pop();done++}else if(u){delete U[k];done++}}});
+ if(!done)return toast('אין כאן חזרות להוריד.');toast(dir>0?'החזרה נספרה':'הורדה פעם אחת',true);if(dir>0)praise()}
+let sub=false,half=false,cv=null,tgt='auto',rsOpen=false;const rsel=new Set();
+function resetPicker(){const have=tractates().filter(t=>Object.keys(units(t[0])).length||Object.keys(free(t[0])).length);
+ if(!have.length)return '<div class="mute">אין עדיין נתונים לאיפוס.</div>';
+ for(const id of [...rsel])if(!have.some(t=>t[0]===id))rsel.delete(id);
+ return `<div class="mute">בחר את המסכתות לאיפוס. מוצגות רק מסכתות שיש בהן נתונים.</div>
+ <div class="row" style="justify-content:flex-start">${have.map(t=>`<button data-a="rstoggle" data-id="${t[0]}" aria-pressed="${rsel.has(t[0])}">${esc(t[1])} · ${fmt(Object.keys(units(t[0])).length/2)}</button>`).join('')}</div>
+ <div class="row"><button data-a="rsall">בחר הכול</button><button data-a="rsnone">נקה בחירה</button></div>
+ <button class="danger" data-a="resetsel" ${rsel.size?'':'disabled'}>איפוס ${rsel.size?'המסכתות שנבחרו ('+rsel.size+')':'(בחר מסכת)'}</button>`}
+/* a daf = full passes of both amudim, plus a half while one amud is ahead */
+const dafCount=c=>c.length===1?c[0]:Math.min(...c)+(Math.max(...c)>Math.min(...c)?.5:0);
+const fmt=n=>{const w=Math.floor(n);return n%1?(w?w+'½':'½'):String(w)};
+function countView(){const t=tr(S.settings.cur),id=t[0],all=amudim(t),per=(cv||(mode(id)==='amud'?'amud':'daf'))==='amud',total=all.reduce((n,k)=>n+countOf(id,k),0),touched=all.filter(k=>countOf(id,k)).length,cyc=per?all.map(k=>[k]):dafim(t).map(d=>keysOf(t,[d])),dc=ks=>Math.min(...ks.map(k=>countOf(id,k))),min=Math.min(...cyc.map(dc));
+ const tile=(ks,label,aria)=>{const c=ks.map(k=>countOf(id,k)),n=dafCount(c),f=Math.floor(n),diff=ks.length===2&&c[0]!==c[1]?`<em>א׳ ${c[0]} · ב׳ ${c[1]}</em>`:'';
+  return `<button class="cnt h${Math.min(5,f)}" data-a="count" data-id="${id}" data-k="${ks}" aria-label="${aria}, ${fmt(n)} חזרות"><small>${label}</small><b dir="ltr">${fmt(n)}</b>${diff}<span class="pips">${[1,2,3,4,5].map(i=>`<i class="${i<=f?'on':''}"></i>`).join('')}</span></button>`};
  return `<h1>מניין חזרות</h1><p><label><span>מסכת</span><select id="cur">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
- <div class="tiles three"><div class="card"><div class="num">${total}</div><div class="mute">חזרות על עמודים</div></div><div class="card"><div class="num">${Math.round(touched/all.length*100)}%</div><div class="mute">מהמסכת נחזר</div></div><div class="card"><div class="num">${min}</div><div class="mute">מחזורים שלמים</div></div></div>
- <div class="row" style="justify-content:center;margin:14px 0 4px"><button data-a="sub" data-v="0" aria-pressed="${!sub}">＋ הוספת חזרה</button><button data-a="sub" data-v="1" aria-pressed="${sub}">－ תיקון</button></div>
- <p class="mute" style="text-align:center">לחיצה על דף ${sub?'מורידה':'מוסיפה'} חזרה אחת. לא חייבים לסמן קודם שלמדת.</p>
- ${chapters(t).map(c=>{const ks=keysOf(t,c.dafs),m=Math.min(...ks.map(k=>countOf(id,k)));return `${c.label?`<h2>${esc(c.label)}</h2>`:'<h2>דפי המסכת</h2>'}<div class="row chead"><span class="mute">כל הפרק נחזר ${m} פעמים לפחות</span><button data-a="count" data-id="${id}" data-k="${ks}">${sub?'－ מכל הפרק':'＋ לכל הפרק'}</button></div>
+ <div class="tiles three"><div class="card"><div class="num" dir="ltr">${fmt(total/2)}</div><div class="mute">פעמים שלמדת וחזרת (דפים)</div></div><div class="card"><div class="num">${Math.round(touched/all.length*100)}%</div><div class="mute">מהמסכת נחזר</div></div><div class="card"><div class="num">${min}</div><div class="mute">מחזורים שלמים</div></div></div>
+ <div class="row" style="justify-content:center;margin:14px 0 8px"><button data-a="cview" data-v="daf" aria-pressed="${!per}">תצוגה לפי דף</button><button data-a="cview" data-v="amud" aria-pressed="${per}">תצוגה לפי עמוד</button></div>
+ <div class="row" style="justify-content:center;margin:0 0 4px"><button data-a="sub" data-v="0" aria-pressed="${!sub}">＋ הוספת חזרה</button><button data-a="sub" data-v="1" aria-pressed="${sub}">－ תיקון</button></div>
+ ${per?'':`<div class="row" style="justify-content:center;margin:0 0 4px"><button data-a="size" data-v="0" aria-pressed="${!half}">שלם</button><button data-a="size" data-v="1" aria-pressed="${half}">חצי</button></div>
+ ${half?`<div class="row" style="justify-content:center;margin:0 0 4px"><span class="mute">לאיזה עמוד:</span>${[['auto','אוטומטי'],['a','עמוד א׳'],['b','עמוד ב׳']].map(([v,l])=>`<button data-a="tgt" data-v="${v}" aria-pressed="${tgt===v}">${l}</button>`).join('')}</div>`:''}`}
+ <p class="mute" style="text-align:center">לחיצה על דף ${sub?'מורידה':'מוסיפה'} ${per?'פעם אחת':half?'חצי':'חזרה שלמה'}. ${!per&&half?(tgt==='auto'?'החצי נרשם על העמוד שפחות נספר, ובשוויון על עמוד א׳.':'החצי נרשם על עמוד '+(tgt==='a'?'א׳':'ב׳')+'.'):'לא חייבים לסמן קודם שלמדת.'}</p>
+ ${chapters(t).map(c=>{const ks=keysOf(t,c.dafs),m=Math.min(...(per?ks.map(k=>[k]):c.dafs.map(d=>keysOf(t,[d]))).map(dc));return `${c.label?`<h2>${esc(c.label)}</h2>`:'<h2>דפי המסכת</h2>'}<div class="row chead"><span class="mute">כל הפרק נלמד וחזר ${m} פעמים לפחות</span><button data-a="count" data-id="${id}" data-k="${ks}">${sub?'－ מכל הפרק':'＋ לכל הפרק'}</button></div>
  <div class="grid counts">${per?ks.map(k=>tile([k],heb(parseInt(k))+(k.endsWith('a')?'.':':'),`דף ${heb(parseInt(k))} עמוד ${k.endsWith('a')?'א':'ב'}`)).join(''):c.dafs.map(d=>tile(keysOf(t,[d]),heb(d),`דף ${heb(d)}`)).join('')}</div>`}).join('')}`}
 
 /* ---- views ---- */
@@ -357,8 +372,8 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>יעדים שבועיים</h2><div class="card list"><label>דפים חדשים<input type="number" id="goalNew" min="1" value="${s.goalNew}"></label><label>חזרות על עמודים<input type="number" id="goalRev" min="1" value="${s.goalRev}"></label></div>
  <h2>הוספת ספר או מסכת אישית</h2><div class="card list"><label>שם<input id="cname" maxlength="40"></label><label>מספר הדף האחרון<input type="number" id="cend" min="2" max="300"></label><button data-a="custom">הוסף</button></div>
  <h2>מחמאות</h2><div class="card"><label>להציג "שכוייח" אחרי לימוד וחזרה<input type="checkbox" id="praiseOn" ${s.praise?'checked':''}></label></div>
- <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 7</p>`}};
+ <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button data-a="rsopen" aria-pressed="${rsOpen}">איפוס כמה מסכתות</button>${rsOpen?resetPicker():''}<button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 14</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
@@ -424,12 +439,20 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
   S.settings.plan={id:t[0],from:f,to,date,start:today(),base:all.filter(k=>units(t[0])[k]).length};touch('settings');document.activeElement.blur();location.hash='home'}
  else if(a==='noplan'){S.settings.plan=null;touch('settings');location.hash='home'}
  else if(a==='spread')spread()
- else if(a==='count')mark(id,keys,route()!=='read'&&sub?-1:1)
+ else if(a==='count'){let ks=keys;const onCount=route()==='count';
+  if(onCount&&half&&keys.length===2){const[x,y]=keys.map(k=>countOf(id,k));ks=tgt==='a'?[keys[0]]:tgt==='b'?[keys[1]]:sub?[y>=x?keys[1]:keys[0]]:[x<=y?keys[0]:keys[1]]}
+  mark(id,ks,onCount&&sub?-1:1)}
+ else if(a==='cview'){cv=b.dataset.v;render()}
+ else if(a==='tgt'){tgt=b.dataset.v;render()}
+ else if(a==='size'){half=b.dataset.v==='1';render()}
  else if(a==='sub'){sub=b.dataset.v==='1';render()}
- else if(a==='resetone'||a==='resetall'){if(armed!==a){armed=a;b.textContent='לחץ שוב כדי לאפס';return}armed=null;
-  const ids=a==='resetone'?[S.settings.cur]:Object.keys(S.m),old=JSON.stringify(S);
+ else if(a==='rsopen'){rsOpen=!rsOpen;armed=null;render()}
+ else if(a==='rstoggle'){rsel.has(id)?rsel.delete(id):rsel.add(id);armed=null;render()}
+ else if(a==='rsall'||a==='rsnone'){rsel.clear();if(a==='rsall')tractates().filter(t=>Object.keys(units(t[0])).length||Object.keys(free(t[0])).length).forEach(t=>rsel.add(t[0]));armed=null;render()}
+ else if(a==='resetone'||a==='resetall'||a==='resetsel'){if(a==='resetsel'&&!rsel.size)return;if(armed!==a){armed=a;b.textContent='לחץ שוב כדי לאפס';return}armed=null;
+  const ids=a==='resetone'?[S.settings.cur]:a==='resetsel'?[...rsel]:Object.keys(S.m),old=JSON.stringify(S);
   for(const i of ids){S.m[i]={units:{}};touch(i)}if(a==='resetall'){S.settings={...DEF,modes:{},custom:S.settings.custom};touch('settings')}
-  undo=()=>{const o=JSON.parse(old);S.settings=o.settings;touch('settings');for(const i of ids){S.m[i]=o.m[i]||{units:{}};touch(i)}render()};b.blur();render();toast('האיפוס בוצע',true)}
+  undo=()=>{const o=JSON.parse(old);S.settings=o.settings;touch('settings');for(const i of ids){S.m[i]=o.m[i]||{units:{}};touch(i)}render()};if(a==='resetsel')rsel.clear();b.blur();render();toast('האיפוס בוצע',true)}
  else if(a==='later')change(id,U=>keys.forEach(x=>U[x].d=dueIn(1)),'החזרה נדחתה')
  else if(a==='clear'){if(armed!==k){armed=k;b.textContent='לחץ שוב למחיקה';return}armed=null;change(id,U=>keys.forEach(x=>delete U[x]),'הסימון נמחק')}
  else if(a==='undo'){$('#toast').hidden=true;undo&&undo();undo=null}
