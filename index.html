@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="15">
+<meta name="seder-version" content="16">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -301,6 +301,15 @@ function syncStats(force){const s=S.settings;if(!CAN_STATS()||!s.share)return;if
  let last=0;try{last=+localStorage.getItem('seder-sync')||0}catch(e){}
  if(!force&&Date.now()-last<6*36e5)return;try{localStorage.setItem('seder-sync',String(Date.now()))}catch(e){}
  sendStats(statsPayload())}
+/* hidden admin view: password is checked by the script, never stored here */
+const adm={data:null,err:'',loading:false};let vt=0,vtt;
+async function admLogin(key){adm.loading=true;adm.err='';render();
+ try{const c=new AbortController(),to=setTimeout(()=>c.abort(),20000);const r=await fetch(STATS_URL+'?k='+encodeURIComponent(key),{signal:c.signal});clearTimeout(to);
+  const j=JSON.parse(await r.text());
+  if(j.error==='locked')adm.err='יותר מדי ניסיונות. נסה שוב בעוד 10 דקות.';
+  else if(j.error)adm.err='סיסמה שגויה, או שעוד לא הוגדרה סיסמה בגיליון.';
+  else adm.data=j}catch(e){adm.err='לא הצלחתי להתחבר. בדוק אינטרנט.'}
+ adm.loading=false;render()}
 const shareText='נשלח: קוד אקראי שלא קשור אליך, אילו עמודים סימנת כנלמדו, מספר החזרות והרצף. לא נשלחים שם, הערות, מיקום או פרטי מכשיר. אפשר לבטל בכל רגע, והנתונים שלך יימחקו מהשרת.';
 const shareCard=()=>`<div class="card list" style="margin-bottom:14px"><h3>רוצה לעזור?</h3><div class="mute">אפשר לשתף סטטיסטיקה אנונימית כדי שנדע כמה לומדים ואילו דפים. ${shareText}</div><div class="row" style="justify-content:flex-start"><button class="pri" data-a="shareyes">אשמח לשתף</button><button data-a="shareno">לא עכשיו</button></div></div>`;
 
@@ -371,7 +380,13 @@ stats(){const x=stats(),tile=(v,l)=>`<div class="card"><div class="num">${v}</di
  <h2>14 הימים האחרונים</h2>${chart()}
  <h2>לפי מסכת</h2><div class="list">${per.length?per.map(([t,n,a])=>`<div class="card"><div class="row"><b>${esc(t[1])}</b><span class="mute">${n/2} דפים · ${Math.round(n/a*100)}%${n===a?' · הושלמה':''}</span></div><div class="bar"><i style="width:${n/a*100}%"></i></div></div>`).join(''):'<p class="mute">עדיין אין נתונים.</p>'}</div>`},
 read:readView,
-count:countView,
+admin(){if(!CAN_STATS())return '<h1>ניהול</h1><p class="mute">לא זמין בתצוגה הזו.</p>';
+ if(!adm.data)return `<h1>ניהול</h1><div class="card list"><input type="password" id="admkey" placeholder="סיסמת ניהול" aria-label="סיסמת ניהול" autocomplete="off" style="width:100%"><button class="pri" data-a="admgo" ${adm.loading?'disabled':''}>כניסה</button>${adm.loading?'<div class="mute">טוען…</div>':''}${adm.err?`<div style="color:#a62b3b">${esc(adm.err)}</div>`:''}</div><p><a href="#prefs">חזרה להגדרות</a></p>`;
+ const d=adm.data,tile=(v,l)=>`<div class="card"><div class="num">${v}</div><div class="mute">${l}</div></div>`;
+ return `<h1>ניהול</h1><p class="mute">הנתונים מהגיליון, מתעדכנים בכל שליחה של משתמשים.</p>
+ <div class="tiles">${tile(d.users,'משתמשים רשומים')}${tile(d.active,'פעילים בשבוע האחרון')}${tile(d.fresh,'הצטרפו השבוע')}${tile(d.am/2,'דפים שנלמדו (סה״כ)')}${tile(d.rev,'חזרות (סה״כ)')}</div>
+ <h2>לפי מסכת</h2><div class="list">${d.t.length?d.t.map(x=>`<div class="card row"><b>${esc(x.name)}</b><span class="mute">${x.users} לומדים · ${x.amudim/2} דפים</span></div>`).join(''):'<p class="mute">עוד אין נתונים.</p>'}</div>
+ <p class="mute">לפירוט לפי דף ולייצוא, פתח את הגיליון, לשונית Dafim.</p><button data-a="admout">יציאה</button>`},count:countView,
 plan(){const p=S.settings.plan,id=p?p.id:S.settings.cur,t=tr(id);
  return `<h1>הספק בקיאות</h1><p class="mute">היעד מחושב לפי ימי לימוד עד התאריך שתבחר.</p><div class="card list">
  <label>מסכת<select id="pid">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label>
@@ -392,11 +407,11 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>מחמאות</h2><div class="card"><label>להציג "שכוייח" אחרי לימוד וחזרה<input type="checkbox" id="praiseOn" ${s.praise?'checked':''}></label></div>
  <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button data-a="rsopen" aria-pressed="${rsOpen}">איפוס כמה מסכתות</button>${rsOpen?resetPicker():''}<button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
  ${CAN_STATS()?`<h2>שיתוף סטטיסטיקה אנונימית</h2><div class="card list"><label>אני מסכים לשתף סטטיסטיקה אנונימית<input type="checkbox" id="shareOn" ${s.share?'checked':''}></label><div class="mute">${shareText}</div></div>`:''}
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center">גרסה 15</p>`}};
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center" data-a="vertap">גרסה 16</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
- app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',read:'learn',plan:'home'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
+ app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',read:'learn',plan:'home',admin:'prefs'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
 
 /* ---- daf sheet ---- */
 let open=null,et;
@@ -465,6 +480,9 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='tgt'){tgt=b.dataset.v;render()}
  else if(a==='size'){half=b.dataset.v==='1';render()}
  else if(a==='sub'){sub=b.dataset.v==='1';render()}
+ else if(a==='vertap'){if(!CAN_STATS())return;vt++;clearTimeout(vtt);vtt=setTimeout(()=>vt=0,3000);if(vt>=7){vt=0;adm.err='';location.hash='admin'}}
+ else if(a==='admgo'){const k=$('#admkey').value;if(!k)return;$('#admkey').value='';document.activeElement.blur();admLogin(k)}
+ else if(a==='admout'){adm.data=null;adm.err='';render()}
  else if(a==='shareyes'){S.settings.share=true;S.settings.asked=true;syncStats(true);touch('settings');render();toast('תודה! הסטטיסטיקה תישלח באופן אנונימי')}
  else if(a==='shareno'){S.settings.asked=true;touch('settings');render()}
  else if(a==='rsopen'){rsOpen=!rsOpen;armed=null;render()}
@@ -513,7 +531,7 @@ document.addEventListener('change',async e=>{const t=e.target,s=S.settings;
  else if(t.dataset.note&&open){const U=units(open.id);for(const k of t.dataset.note.split(','))if(U[k])U[k].n=t.value.slice(0,500);touch(open.id)}
  else if(t.id==='imp'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(!x.settings||!x.m)throw 0;restore(x);t.blur();render();toast('הגיבוי שוחזר')}catch(z){toast('הקובץ אינו גיבוי תקין.')}}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=null;drawSheet()}});
-addEventListener('hashchange',()=>{enter();open=null;drawSheet();document.activeElement.blur();render();scrollTo(0,0)});
+addEventListener('hashchange',()=>{enter();if(route()!=='admin')adm.data=null;open=null;drawSheet();document.activeElement.blur();render();scrollTo(0,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();syncStats()}});
 document.documentElement.lang='he';
 enter();render();cloud();setTimeout(()=>syncStats(),3000);
