@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="16">
+<meta name="seder-version" content="18">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -18,6 +18,7 @@ h1{font-size:32px;font-weight:300}h2{font-size:14px;font-weight:700;color:var(--
 .mute{color:var(--mute);font-size:14px}
 .card{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--bg)}
 .list{display:grid;gap:10px}
+.warn{background:#fff4e0;color:#6b4300;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.row>div{min-width:0}
 button,select,input,textarea{font:inherit;color:var(--ink);background:var(--soft);border:1px solid transparent;border-radius:12px;padding:8px 14px;max-width:100%}
 button{cursor:pointer;font-weight:600;transition:transform .15s,background-color .25s,color .25s}
@@ -182,7 +183,7 @@ const status=u=>!u?0:u.x?3:u.d<=today()?2:(u.s>=4&&u.h.length&&u.h[u.h.length-1]
 let col=null, store='local', timers={}, chain={};
 const docOf=k=>k==='settings'?S.settings:S.m[k];
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!col)toast('הדפדפן לא מאפשר לשמור. כדאי להוריד גיבוי.')}}
-function touch(k){docOf(k).u=Date.now();saveLocal();push(k)}
+function touch(k){docOf(k).u=Date.now();saveLocal();push(k);acctSoon()}
 function push(k){if(!col)return;clearTimeout(timers[k]);timers[k]=setTimeout(()=>{
  chain[k]=(chain[k]||Promise.resolve()).then(()=>col.doc(k==='settings'?k:'m_'+k).set(JSON.parse(JSON.stringify(docOf(k))))).then(()=>{if(store!=='cloud'){store='cloud';render()}}).catch(()=>{store='error';render()})},500)}
 async function cloud(){
@@ -301,6 +302,49 @@ function syncStats(force){const s=S.settings;if(!CAN_STATS()||!s.share)return;if
  let last=0;try{last=+localStorage.getItem('seder-sync')||0}catch(e){}
  if(!force&&Date.now()-last<6*36e5)return;try{localStorage.setItem('seder-sync',String(Date.now()))}catch(e){}
  sendStats(statsPayload())}
+/* ---- accounts: username + password, sync between devices through the script ---- */
+const CAN_ACCT=()=>!!STATS_URL&&!window.claude;
+const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},lsSet=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let acct=lsGet('seder-acct',null),synced=lsGet('seder-synced',{}),acBusy=false,acTimer=0,acLast=+lsGet('seder-synced-at',0),acDel=0;
+const AC_ERR={bad:'שם משתמש: 3 עד 20 אותיות, ספרות או _ . - ; סיסמה: 6 עד 64 תווים.',exists:'השם הזה תפוס. נסה שם אחר.',auth:'שם משתמש או סיסמה שגויים.',locked:'יותר מדי ניסיונות. נסה שוב בעוד 10 דקות.',full:'אין כרגע מקום לחשבונות חדשים.',big:'הנתונים גדולים מדי לשמירה בחשבון.',err:'שגיאה בשרת. נסה שוב.',net:'אין חיבור לשרת. בדוק אינטרנט ונסה שוב.'};
+async function api(body){const r=await fetch(STATS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'});return JSON.parse(await r.text())}
+const docId=k=>k==='settings'?'settings':'m_'+k;
+const outSet=()=>{const o={...S.settings};delete o.share;delete o.sid;delete o.asked;return o};
+function applyRemote(id,u,j){let o;try{o=JSON.parse(j)}catch(e){return false}if(!o||typeof o!=='object')return false;
+ if(id==='settings'){const keep=S.settings,n=cleanSet({...o,share:keep.share,sid:keep.sid,asked:keep.asked});n.share=keep.share;n.sid=keep.sid;n.asked=keep.asked;n.u=u;S.settings=n;return true}
+ if(/^m_[a-z0-9]+$/.test(id)){const d=cleanDoc(o);d.u=u;S.m[id.slice(2)]=d;return true}return false}
+function acctSoon(){if(!acct||!CAN_ACCT())return;clearTimeout(acTimer);acTimer=setTimeout(()=>acctSync(false),8000)}
+async function acctSync(manual){if(!acct||!CAN_ACCT()||acBusy)return;acBusy=true;
+ try{const docs=[],sent={};for(const k of ['settings',...Object.keys(S.m)]){const d=docOf(k);if(!d)continue;const id=docId(k),u=d.u||0;
+   if(u&&u>(synced[id]||0)){const j=JSON.stringify(k==='settings'?outSet():d);if(j.length<=900000){docs.push({id,u,j});sent[id]=u}}}
+  const r=await api({a:'sync',t:acct.t,docs,known:synced});
+  if(r.e==='session'){acct=null;lsSet('seder-acct',null);toast('החיבור לחשבון פג. התחבר מחדש.');return}
+  if(r.e)throw new Error(r.e);
+  Object.assign(synced,sent);let changed=false;
+  for(const d of r.docs||[])if(applyRemote(d.id,+d.u,d.j)){synced[d.id]=+d.u;changed=true}
+  lsSet('seder-synced',synced);acLast=Date.now();lsSet('seder-synced-at',acLast);
+  if(changed){saveLocal();render()}else if(manual||route()==='prefs')render();
+  if(manual)toast(changed?'הנתונים עודכנו מהחשבון':'הכול מסונכרן')}
+ catch(e){if(manual)toast(AC_ERR[e&&e.message]||AC_ERR.net)}
+ finally{acBusy=false}}
+async function acctAuth(kind){const u=($('#acu')||{}).value||'',p=($('#acp')||{}).value||'',msg=$('#acmsg');if(!msg)return;
+ if(acBusy)return;acBusy=true;msg.textContent='רגע...';
+ try{if(kind==='reg')for(const k of Object.keys(S.m)){const d=S.m[k];if(d&&!d.u&&Object.keys(d.units||{}).length)touch(k)}
+  const r=await api({a:kind,u:u.trim(),p});
+  if(r.e){msg.textContent=AC_ERR[r.e]||AC_ERR.err;return}
+  acct={u:r.name,t:r.t};lsSet('seder-acct',acct);synced={};lsSet('seder-synced',synced);acBusy=false;await acctSync(true);
+  toast(kind==='reg'?'החשבון נוצר. הנתונים במכשיר נשמרו בו.':'התחברת. הנתונים אוחדו לפי העדכני ביותר.')}
+ catch(e){msg.textContent=AC_ERR.net}
+ finally{acBusy=false;if(acct)render()}}
+async function acctOut(){const t=acct&&acct.t;acct=null;synced={};lsSet('seder-acct',null);lsSet('seder-synced',{});render();toast('התנתקת. הנתונים נשארו במכשיר.');try{if(t)await api({a:'out',t})}catch(e){}}
+async function acctDelete(){const p=($('#acdp')||{}).value||'',msg=$('#acmsg');if(!acct||!msg)return;if(p.length<6){msg.textContent='כתוב את הסיסמה כדי למחוק.';return}
+ if(!acDel||Date.now()-acDel>5000){acDel=Date.now();msg.textContent='לחץ שוב כדי למחוק את החשבון לצמיתות. הנתונים במכשיר הזה יישארו.';return}
+ acDel=0;try{const r=await api({a:'del',u:acct.u,p});if(r.e){msg.textContent=AC_ERR[r.e]||AC_ERR.err;return}
+  acct=null;synced={};lsSet('seder-acct',null);lsSet('seder-synced',{});render();toast('החשבון נמחק מהשרת')}catch(e){msg.textContent=AC_ERR.net}}
+function acctCard(){if(!CAN_ACCT())return'';
+ if(!acct)return`<h2>חשבון</h2><div class="card list"><div class="mute">חשבון מאפשר להתחבר מכמה מכשירים ולשמור את הנתונים בענן. לא חובה. אם שכחת סיסמה, צריך לפנות למנהל. הנתונים נשמרים בשרת הפרטי של המפתח.</div><input id="acu" placeholder="שם משתמש" aria-label="שם משתמש" autocomplete="username" maxlength="20" style="width:100%"><input id="acp" type="password" placeholder="סיסמה (6 תווים לפחות)" aria-label="סיסמה" autocomplete="current-password" maxlength="64" style="width:100%"><div class="warn"><b>אל תשתמש בסיסמה שיש לך במקום אחר</b> (מייל, בנק, רשתות חברתיות). בחר סיסמה חדשה לאפליקציה בלבד. הסיסמה נשמרת מוצפנת ואף אחד, גם לא המפתח, לא יכול לראות אותה.</div><div class="row"><button class="pri" data-a="aclogin">כניסה</button><button data-a="acreg">פתיחת חשבון</button></div><div class="mute" id="acmsg" role="status"></div><div class="mute">אם כבר יש נתונים בחשבון ובמכשיר, לכל מסכת יישמר המעודכן יותר.</div></div>`;
+ const ago=acLast?new Date(acLast).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'עדיין לא';
+ return`<h2>חשבון</h2><div class="card list"><div class="row"><div><b>מחובר כ־${esc(acct.u)}</b><div class="mute">סנכרון אחרון: ${ago}</div></div><button data-a="acsync">סנכרן עכשיו</button></div><div class="row"><button data-a="aclogout">התנתקות</button></div><details><summary>מחיקת חשבון</summary><div class="list"><input id="acdp" type="password" placeholder="סיסמה לאישור" aria-label="סיסמה לאישור" autocomplete="current-password" style="width:100%"><button data-a="acdel">מחק את החשבון</button></div></details><div class="mute" id="acmsg" role="status"></div></div>`}
 /* hidden admin view: password is checked by the script, never stored here */
 const adm={data:null,err:'',loading:false};let vt=0,vtt;
 async function admLogin(key){adm.loading=true;adm.err='';render();
@@ -384,7 +428,7 @@ admin(){if(!CAN_STATS())return '<h1>ניהול</h1><p class="mute">לא זמין
  if(!adm.data)return `<h1>ניהול</h1><div class="card list"><input type="password" id="admkey" placeholder="סיסמת ניהול" aria-label="סיסמת ניהול" autocomplete="off" style="width:100%"><button class="pri" data-a="admgo" ${adm.loading?'disabled':''}>כניסה</button>${adm.loading?'<div class="mute">טוען…</div>':''}${adm.err?`<div style="color:#a62b3b">${esc(adm.err)}</div>`:''}</div><p><a href="#prefs">חזרה להגדרות</a></p>`;
  const d=adm.data,tile=(v,l)=>`<div class="card"><div class="num">${v}</div><div class="mute">${l}</div></div>`;
  return `<h1>ניהול</h1><p class="mute">הנתונים מהגיליון, מתעדכנים בכל שליחה של משתמשים.</p>
- <div class="tiles">${tile(d.users,'משתמשים רשומים')}${tile(d.active,'פעילים בשבוע האחרון')}${tile(d.fresh,'הצטרפו השבוע')}${tile(d.am/2,'דפים שנלמדו (סה״כ)')}${tile(d.rev,'חזרות (סה״כ)')}</div>
+ <div class="tiles">${d.accts!=null?tile(d.accts,'חשבונות'):''}${tile(d.users,'משתפים סטטיסטיקה')}${tile(d.active,'פעילים בשבוע האחרון')}${tile(d.fresh,'הצטרפו השבוע')}${tile(d.am/2,'דפים שנלמדו (סה״כ)')}${tile(d.rev,'חזרות (סה״כ)')}</div>
  <h2>לפי מסכת</h2><div class="list">${d.t.length?d.t.map(x=>`<div class="card row"><b>${esc(x.name)}</b><span class="mute">${x.users} לומדים · ${x.amudim/2} דפים</span></div>`).join(''):'<p class="mute">עוד אין נתונים.</p>'}</div>
  <p class="mute">לפירוט לפי דף ולייצוא, פתח את הגיליון, לשונית Dafim.</p><button data-a="admout">יציאה</button>`},count:countView,
 plan(){const p=S.settings.plan,id=p?p.id:S.settings.cur,t=tr(id);
@@ -407,7 +451,8 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>מחמאות</h2><div class="card"><label>להציג "שכוייח" אחרי לימוד וחזרה<input type="checkbox" id="praiseOn" ${s.praise?'checked':''}></label></div>
  <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button data-a="rsopen" aria-pressed="${rsOpen}">איפוס כמה מסכתות</button>${rsOpen?resetPicker():''}<button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
  ${CAN_STATS()?`<h2>שיתוף סטטיסטיקה אנונימית</h2><div class="card list"><label>אני מסכים לשתף סטטיסטיקה אנונימית<input type="checkbox" id="shareOn" ${s.share?'checked':''}></label><div class="mute">${shareText}</div></div>`:''}
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center" data-a="vertap">גרסה 16</p>`}};
+ ${acctCard()}
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center" data-a="vertap">גרסה 18</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
@@ -481,6 +526,11 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='size'){half=b.dataset.v==='1';render()}
  else if(a==='sub'){sub=b.dataset.v==='1';render()}
  else if(a==='vertap'){if(!CAN_STATS())return;vt++;clearTimeout(vtt);vtt=setTimeout(()=>vt=0,3000);if(vt>=7){vt=0;adm.err='';location.hash='admin'}}
+ else if(a==='acreg')acctAuth('reg')
+ else if(a==='aclogin')acctAuth('login')
+ else if(a==='acsync')acctSync(true)
+ else if(a==='aclogout')acctOut()
+ else if(a==='acdel')acctDelete()
  else if(a==='admgo'){const k=$('#admkey').value;if(!k)return;$('#admkey').value='';document.activeElement.blur();admLogin(k)}
  else if(a==='admout'){adm.data=null;adm.err='';render()}
  else if(a==='shareyes'){S.settings.share=true;S.settings.asked=true;syncStats(true);touch('settings');render();toast('תודה! הסטטיסטיקה תישלח באופן אנונימי')}
@@ -504,15 +554,17 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='export'){const data=JSON.stringify(S);if(window.AndroidBridge)return AndroidBridge.saveBackup('seder-backup-'+today()+'.json',data);const dl=window.claude&&await claude.use('downloads');
   if(!dl)return toast('אי אפשר להוריד קובץ בתצוגה הזו.');try{await dl.save({filename:'seder-backup-'+today()+'.json',data})}catch(x){toast('ההורדה לא הושלמה.')}}});
 const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s);
-function restore(x){const set={...DEF,...x.settings};
+function cleanSet(x0){const set={...DEF,...x0};
  set.iv=(set.iv||[]).map(Number).filter(n=>n>=1);if(!set.iv.length)set.iv=DEF.iv;
  set.custom=(set.custom||[]).filter(c=>/^c\d+$/.test(c.id)&&c.end<=301).map(c=>({id:c.id,name:String(c.name),end:+c.end}));
  set.goalNew=+set.goalNew||5;set.shabbat=set.shabbat!==false;set.praise=set.praise!==false;set.adaptive=set.adaptive!==false;set.share=!!set.share;set.asked=!!set.asked;set.sid=/^[a-z0-9]{12,32}$/.test(set.sid)?set.sid:'';
- const q=set.plan;set.plan=q&&isDate(q.date)&&isDate(q.start)&&/^[a-z0-9]+$/.test(q.id)?{id:q.id,from:+q.from,to:+q.to,date:q.date,start:q.start,base:+q.base||0}:null;set.goalRev=+set.goalRev||20;const m={};
- for(const[id,doc]of Object.entries(x.m)){if(!/^[a-z0-9]+$/.test(id))continue;const U={};
-  for(const[k,u]of Object.entries(doc.units||{}))if(/^\d+[ab]$/.test(k)&&isDate(u.l)&&isDate(u.d))U[k]={x:u.x?1:0,b:u.b?1:0,l:u.l,d:u.d,s:+u.s||0,n:String(u.n||''),h:(u.h||[]).filter(h=>isDate(h[0])).map(h=>[h[0],['e','m','h'].includes(h[1])?h[1]:'m',h[2]?1:0])};
-  const c={};for(const[k,a]of Object.entries(doc.c||{}))if(/^\d+[ab]$/.test(k)&&Array.isArray(a))c[k]=a.filter(isDate);
-  m[id]={units:U,c}}
+ const q=set.plan;set.plan=q&&isDate(q.date)&&isDate(q.start)&&/^[a-z0-9]+$/.test(q.id)?{id:q.id,from:+q.from,to:+q.to,date:q.date,start:q.start,base:+q.base||0}:null;set.goalRev=+set.goalRev||20;set.u=+x0.u||0;return set}
+function cleanDoc(doc){const U={};
+ for(const[k,u]of Object.entries(doc.units||{}))if(/^\d+[ab]$/.test(k)&&isDate(u.l)&&isDate(u.d))U[k]={x:u.x?1:0,b:u.b?1:0,l:u.l,d:u.d,s:+u.s||0,n:String(u.n||''),h:(u.h||[]).filter(h=>isDate(h[0])).map(h=>[h[0],['e','m','h'].includes(h[1])?h[1]:'m',h[2]?1:0])};
+ const c={};for(const[k,a]of Object.entries(doc.c||{}))if(/^\d+[ab]$/.test(k)&&Array.isArray(a))c[k]=a.filter(isDate);
+ return{units:U,c,u:+doc.u||0}}
+function restore(x){const set=cleanSet(x.settings),m={};
+ for(const[id,doc]of Object.entries(x.m)){if(!/^[a-z0-9]+$/.test(id))continue;m[id]=cleanDoc(doc);delete m[id].u}
  for(const id of Object.keys(S.m))if(!m[id])m[id]={units:{}};
  S={settings:set,m};for(const id of Object.keys(m))touch(id);touch('settings')}
 document.addEventListener('input',e=>{if(e.target.id==='q')for(const c of app.querySelectorAll('.note'))c.hidden=!c.textContent.includes(e.target.value.trim())});
@@ -532,7 +584,7 @@ document.addEventListener('change',async e=>{const t=e.target,s=S.settings;
  else if(t.id==='imp'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(!x.settings||!x.m)throw 0;restore(x);t.blur();render();toast('הגיבוי שוחזר')}catch(z){toast('הקובץ אינו גיבוי תקין.')}}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=null;drawSheet()}});
 addEventListener('hashchange',()=>{enter();if(route()!=='admin')adm.data=null;open=null;drawSheet();document.activeElement.blur();render();scrollTo(0,0)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();syncStats()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();syncStats();acctSync(false)}});
 document.documentElement.lang='he';
-enter();render();cloud();setTimeout(()=>syncStats(),3000);
+enter();render();cloud();setTimeout(()=>syncStats(),3000);setTimeout(()=>acctSync(false),2500);
 </script>
