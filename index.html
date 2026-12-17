@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="he">
 <meta charset="utf-8">
-<meta name="seder-version" content="18">
+<meta name="seder-version" content="20">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}[hidden]{display:none!important}</style>
 <title>הסדר שלי</title>
@@ -19,6 +19,7 @@ h1{font-size:32px;font-weight:300}h2{font-size:14px;font-weight:700;color:var(--
 .card{border:1px solid var(--line);border-radius:18px;padding:16px;background:var(--bg)}
 .list{display:grid;gap:10px}
 .warn{background:#fff4e0;color:#6b4300;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5}
+.seg{display:flex;gap:8px;margin:6px 0 14px}.seg button{flex:1}
 .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.row>div{min-width:0}
 button,select,input,textarea{font:inherit;color:var(--ink);background:var(--soft);border:1px solid transparent;border-radius:12px;padding:8px 14px;max-width:100%}
 button{cursor:pointer;font-weight:600;transition:transform .15s,background-color .25s,color .25s}
@@ -32,7 +33,7 @@ a{color:var(--accent)}
 @property --p{syntax:"<number>";inherits:false;initial-value:0}
 .ring{flex:none;width:88px;height:88px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--accent) calc(var(--p)*1%),var(--none) 0)}
 .ring div{width:76px;height:76px;border-radius:50%;background:var(--bg);display:grid;place-content:center;text-align:center;font-size:21px;font-weight:600;line-height:1.1}
-.ring small{font-size:12px;font-weight:400;color:var(--mute)}
+.ring small{display:block;font-size:12px;font-weight:400;color:var(--mute)}.ring div{overflow:hidden}.ring div span{display:block;max-width:70px;margin:auto}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .num{font-size:32px;font-weight:300;line-height:1.1;font-variant-numeric:tabular-nums}
 .bar{height:4px;border-radius:99px;background:var(--none);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
@@ -165,7 +166,7 @@ const when=d=>{const n=diff(d,today());return n===0?'היום':n===1?'מחר':n=
 const isShabbat=d=>new Date(d+'T12:00').getDay()===6;
 const work=d=>S.settings.shabbat&&isShabbat(d)?add(d,1):d;
 const dueIn=n=>work(add(today(),n));
-const DEF={iv:[1,3,7,14,30,90],modes:{},custom:[],goalNew:5,goalRev:20,cur:'brachot',shabbat:true,praise:true,adaptive:true,share:false,sid:'',asked:false,plan:null,u:0};
+const DEF={iv:[1,3,7,14,30,90],modes:{},custom:[],goalNew:5,goalRev:20,unit:'daf',showOf:true,dom:'g',cur:'brachot',shabbat:true,praise:true,adaptive:true,share:false,sid:'',asked:false,plan:null,u:0};
 let S={settings:{...DEF},m:{}};
 const KEY='seder-v1';
 try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.settings)S={settings:{...DEF,...x.settings},m:x.m||{}}}catch(e){}
@@ -183,7 +184,7 @@ const status=u=>!u?0:u.x?3:u.d<=today()?2:(u.s>=4&&u.h.length&&u.h[u.h.length-1]
 let col=null, store='local', timers={}, chain={};
 const docOf=k=>k==='settings'?S.settings:S.m[k];
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!col)toast('הדפדפן לא מאפשר לשמור. כדאי להוריד גיבוי.')}}
-function touch(k){docOf(k).u=Date.now();saveLocal();push(k);acctSoon()}
+function touch(k){docOf(k).u=Date.now();saveLocal();push(k);acctSoon();remSoon()}
 function push(k){if(!col)return;clearTimeout(timers[k]);timers[k]=setTimeout(()=>{
  chain[k]=(chain[k]||Promise.resolve()).then(()=>col.doc(k==='settings'?k:'m_'+k).set(JSON.parse(JSON.stringify(docOf(k))))).then(()=>{if(store!=='cloud'){store='cloud';render()}}).catch(()=>{store='error';render()})},500)}
 async function cloud(){
@@ -207,7 +208,8 @@ function change(id,fn,msg){const before=JSON.stringify(S.m[id]||{units:{}});if(!
  undo=()=>{S.m[id]=JSON.parse(before);touch(id);render();drawSheet()};render();drawSheet();if(msg)toast(msg,true)}
 function learn(id,keys,date,x){const t=tr(id),full=()=>chapters(t).filter(c=>c.label&&keysOf(t,c.dafs).every(k=>units(id)[k])).map(c=>c.label),before=full();
  setTimeout(()=>{const f=full().filter(l=>!before.includes(l));praise(f.length?(f.length===1?`הדרן עלך! סיימת ${f[0]}`:'הדרן עלך! שכוייח על הפרקים'):'')});change(id,U=>{for(const k of keys)if(!U[k])U[k]={l:date,s:0,d:work(add(date,S.settings.iv[0])),h:[],n:'',x:x?1:0}},'הלימוד נשמר: '+(keys.length>2?`${keys.length} עמודים`:title(id,keys)))}
-function review(id,keys,r){let next;change(id,U=>{for(const k of keys){const u=U[k];if(!u)continue;const[s,n]=nextDays(u,r),t=today();
+const doneNow=[];
+function review(id,keys,r){let next;doneNow.unshift({id,k:keys[0],t:today()});if(doneNow.length>60)doneNow.pop();change(id,U=>{for(const k of keys){const u=U[k];if(!u)continue;const[s,n]=nextDays(u,r),t=today();
   u.h.push([t,r,t<=u.d?1:0]);if(u.h.length>80)u.h.shift();u.s=s;u.d=work(add(t,n));next=u.d}});toast('נשמר. החזרה הבאה '+when(next),true);praise()}
 let tt;function toast(m,u){const t=$('#toast');t.innerHTML=`<span>${esc(m)}</span>${u?'<button data-a="undo">ביטול</button>':''}`;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,5000)}
 
@@ -251,10 +253,15 @@ function resetPicker(){const have=tractates().filter(t=>Object.keys(units(t[0]))
 /* a daf = full passes of both amudim, plus a half while one amud is ahead */
 const dafCount=c=>c.length===1?c[0]:Math.min(...c)+(Math.max(...c)>Math.min(...c)?.5:0);
 const fmt=n=>{const w=Math.floor(n);return n%1?(w?w+'½':'½'):String(w)};
-function countView(){const t=tr(S.settings.cur),id=t[0],all=amudim(t),per=(cv||(mode(id)==='amud'?'amud':'daf'))==='amud',total=all.reduce((n,k)=>n+countOf(id,k),0),touched=all.filter(k=>countOf(id,k)).length,cyc=per?all.map(k=>[k]):dafim(t).map(d=>keysOf(t,[d])),dc=ks=>Math.min(...ks.map(k=>countOf(id,k))),min=Math.min(...cyc.map(dc));
+const UN=()=>S.settings.unit==='amud',nU=am=>UN()?am:am/2,wU=()=>UN()?'עמודים':'דפים';
+const isP=id=>/^c\d+$/.test(id),inDom=()=>tractates().filter(x=>isP(x[0])===(S.settings.dom==='p'));
+function fixCur(){const l=inDom();if(l.length&&!l.some(x=>x[0]===S.settings.cur))S.settings.cur=l[0][0]}
+function domTabs(){const p=S.settings.dom==='p';return `<div class="seg"><button data-a="dom" data-v="g" aria-pressed="${!p}">גמרא</button><button data-a="dom" data-v="p" aria-pressed="${p}">ספרים אישיים</button></div>`}
+const noBooks=()=>`${domTabs()}<div class="card"><h3>עוד אין ספרים אישיים</h3><p class="mute">אפשר להוסיף ספר או מסכת בהגדרות, ואז לעקוב אחריו כאן.</p><a href="#prefs"><button class="pri">להגדרות</button></a></div>`;
+function countView(){fixCur();if(!inDom().length)return `<h1>מניין חזרות</h1>${noBooks()}`;const t=tr(S.settings.cur),id=t[0],all=amudim(t),per=(cv||(mode(id)==='amud'?'amud':'daf'))==='amud',total=all.reduce((n,k)=>n+countOf(id,k),0),touched=all.filter(k=>countOf(id,k)).length,cyc=per?all.map(k=>[k]):dafim(t).map(d=>keysOf(t,[d])),dc=ks=>Math.min(...ks.map(k=>countOf(id,k))),min=Math.min(...cyc.map(dc));
  const tile=(ks,label,aria)=>{const c=ks.map(k=>countOf(id,k)),n=dafCount(c),f=Math.floor(n),diff=ks.length===2&&c[0]!==c[1]?`<em>א׳ ${c[0]} · ב׳ ${c[1]}</em>`:'';
   return `<button class="cnt h${Math.min(5,f)}" data-a="count" data-id="${id}" data-k="${ks}" aria-label="${aria}, ${fmt(n)} חזרות"><small>${label}</small><b dir="ltr">${fmt(n)}</b>${diff}<span class="pips">${[1,2,3,4,5].map(i=>`<i class="${i<=f?'on':''}"></i>`).join('')}</span></button>`};
- return `<h1>מניין חזרות</h1><p><label><span>מסכת</span><select id="cur">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
+ return `<h1>מניין חזרות</h1>${domTabs()}<p><label><span>${S.settings.dom==='p'?'ספר':'מסכת'}</span><select id="cur">${inDom().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
  <div class="tiles three"><div class="card"><div class="num" dir="ltr">${fmt(total/2)}</div><div class="mute">פעמים שלמדת וחזרת (דפים)</div></div><div class="card"><div class="num">${Math.round(touched/all.length*100)}%</div><div class="mute">מהמסכת נחזר</div></div><div class="card"><div class="num">${min}</div><div class="mute">מחזורים שלמים</div></div></div>
  <div class="row" style="justify-content:center;margin:14px 0 8px"><button data-a="cview" data-v="daf" aria-pressed="${!per}">תצוגה לפי דף</button><button data-a="cview" data-v="amud" aria-pressed="${per}">תצוגה לפי עמוד</button></div>
  <div class="row" style="justify-content:center;margin:0 0 4px"><button data-a="sub" data-v="0" aria-pressed="${!sub}">＋ הוספת חזרה</button><button data-a="sub" data-v="1" aria-pressed="${sub}">－ תיקון</button></div>
@@ -322,6 +329,7 @@ async function acctSync(manual){if(!acct||!CAN_ACCT()||acBusy)return;acBusy=true
   if(r.e)throw new Error(r.e);
   Object.assign(synced,sent);let changed=false;
   for(const d of r.docs||[])if(applyRemote(d.id,+d.u,d.j)){synced[d.id]=+d.u;changed=true}
+  for(const id of Object.keys(S.m))if(isP(id)&&!S.settings.custom.some(c=>c.id===id)){delete S.m[id];changed=true}
   lsSet('seder-synced',synced);acLast=Date.now();lsSet('seder-synced-at',acLast);
   if(changed){saveLocal();render()}else if(manual||route()==='prefs')render();
   if(manual)toast(changed?'הנתונים עודכנו מהחשבון':'הכול מסונכרן')}
@@ -345,6 +353,31 @@ function acctCard(){if(!CAN_ACCT())return'';
  if(!acct)return`<h2>חשבון</h2><div class="card list"><div class="mute">חשבון מאפשר להתחבר מכמה מכשירים ולשמור את הנתונים בענן. לא חובה. אם שכחת סיסמה, צריך לפנות למנהל. הנתונים נשמרים בשרת הפרטי של המפתח.</div><input id="acu" placeholder="שם משתמש" aria-label="שם משתמש" autocomplete="username" maxlength="20" style="width:100%"><input id="acp" type="password" placeholder="סיסמה (6 תווים לפחות)" aria-label="סיסמה" autocomplete="current-password" maxlength="64" style="width:100%"><div class="warn"><b>אל תשתמש בסיסמה שיש לך במקום אחר</b> (מייל, בנק, רשתות חברתיות). בחר סיסמה חדשה לאפליקציה בלבד. הסיסמה נשמרת מוצפנת ואף אחד, גם לא המפתח, לא יכול לראות אותה.</div><div class="row"><button class="pri" data-a="aclogin">כניסה</button><button data-a="acreg">פתיחת חשבון</button></div><div class="mute" id="acmsg" role="status"></div><div class="mute">אם כבר יש נתונים בחשבון ובמכשיר, לכל מסכת יישמר המעודכן יותר.</div></div>`;
  const ago=acLast?new Date(acLast).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'}):'עדיין לא';
  return`<h2>חשבון</h2><div class="card list"><div class="row"><div><b>מחובר כ־${esc(acct.u)}</b><div class="mute">סנכרון אחרון: ${ago}</div></div><button data-a="acsync">סנכרן עכשיו</button></div><div class="row"><button data-a="aclogout">התנתקות</button></div><details><summary>מחיקת חשבון</summary><div class="list"><input id="acdp" type="password" placeholder="סיסמה לאישור" aria-label="סיסמה לאישור" autocomplete="current-password" style="width:100%"><button data-a="acdel">מחק את החשבון</button></div></details><div class="mute" id="acmsg" role="status"></div></div>`}
+let bookArm=null;
+function delBook(id){if(!bookArm||bookArm.id!==id||Date.now()-bookArm.t>=5000){bookArm={id,t:Date.now()};render();return}bookArm=null;
+ const bk=S.settings.custom.find(c=>c.id===id);if(!bk)return;const doc=S.m[id]?JSON.stringify(S.m[id]):null,md=S.settings.modes[id],pl=S.settings.plan&&S.settings.plan.id===id?S.settings.plan:null,cur=S.settings.cur;
+ S.settings.custom=S.settings.custom.filter(c=>c.id!==id);delete S.m[id];delete S.settings.modes[id];if(pl)S.settings.plan=null;if(S.settings.cur===id){S.settings.cur=cur==='brachot'?'shabbat':'brachot'}fixCur();touch('settings');
+ undo=()=>{S.settings.custom.push(bk);if(doc)S.m[id]=JSON.parse(doc);if(md)S.settings.modes[id]=md;if(pl)S.settings.plan=pl;S.settings.cur=cur;if(doc)touch(id);touch('settings');render()};render();toast(`הספר "${bk.name}" נמחק`,true)}
+/* ---- daily reminder (Android app only) ---- */
+const canNative=f=>!!(window.AndroidBridge&&typeof window.AndroidBridge[f]==='function');
+let rem=(()=>{const r=lsGet('seder-rem',{});return{on:!!r.on,t:/^\d\d:\d\d$/.test(r.t)?r.t:'20:00'}})(),remTm=0;
+function remSet(o){rem={...rem,...o};lsSet('seder-rem',rem)}
+function remPush(){if(!canNative('setReminder'))return;try{const T=today(),it=items(),c=[];
+ for(let i=0;i<14;i++){const lim=add(T,i);let n=0;for(const x of it)if(x.d<=lim)n+=x.keys.length;c.push(UN()?n:Math.ceil(n/2))}
+ const[h,m]=rem.t.split(':').map(Number);AndroidBridge.setReminder(rem.on,h,m,c.join(','),wU(),!!S.settings.shabbat)}catch(e){}}
+function remSoon(){if(!canNative('setReminder'))return;clearTimeout(remTm);remTm=setTimeout(remPush,3000)}
+function remCard(){if(!window.AndroidBridge)return'';
+ if(!canNative('setReminder'))return'<h2>תזכורת לחזרות</h2><div class="card"><div class="mute">כדי לקבל תזכורת צריך להתקין את גרסת האפליקציה החדשה (APK).</div></div>';
+ return`<h2>תזכורת לחזרות</h2><div class="card list"><label>תזכורת יומית לחזרות<input type="checkbox" id="remOn" ${rem.on?'checked':''}></label><label>שעה<input type="time" id="remT" value="${rem.t}"></label><div class="mute">ההתראה מופיעה רק אם יש חזרות שממתינות, ולא בשבת (לפי ההגדרה). אם לא הופיעה התראה, אשר התראות לאפליקציה בהגדרות הטלפון.</div></div>`}
+let fbLast=0;
+async function sendFeedback(){const x=($('#fbx')||{}).value||'',c=($('#fbc')||{}).value||'',t=($('#fbt')||{}).value||'idea';
+ if(x.trim().length<3)return toast('כתוב כמה מילים לפני השליחה.');
+ if(Date.now()-fbLast<20000)return toast('המשוב הקודם נשלח הרגע. חכה כמה שניות.');
+ const b=$('[data-a=fbsend]');if(b)b.disabled=true;
+ try{const m=document.querySelector('meta[name="seder-version"]'),r=await api({fb:1,t,x:x.trim(),c:c.trim(),v:m?m.content:''});
+  if(r.e)throw 0;fbLast=Date.now();$('#fbx').value='';toast('תודה! המשוב נשלח.')}
+ catch(e){toast('לא הצלחתי לשלוח. בדוק אינטרנט ונסה שוב. ההודעה לא נמחקה.')}
+ finally{if(b)b.disabled=false}}
 /* hidden admin view: password is checked by the script, never stored here */
 const adm={data:null,err:'',loading:false};let vt=0,vtt;
 async function admLogin(key){adm.loading=true;adm.err='';render();
@@ -391,25 +424,27 @@ function chart(){const c={};for(const t of tractates())for(const u of Object.val
  for(const t of tractates())for(const a of Object.values(free(t[0])))for(const d of a)c[d]=(c[d]||0)+1;
  const days=[...Array(14)].map((_,i)=>add(today(),i-13)),max=Math.max(1,...days.map(d=>c[d]||0));
  return `<div class="card"><div class="chart">${days.map(d=>`<div title="${+d.slice(8)}.${+d.slice(5,7)}: ${c[d]||0} חזרות"><span>${c[d]||''}</span><i style="height:${(c[d]||0)/max*78}%"></i><span>${+d.slice(8)}</span></div>`).join('')}</div><div class="mute">מספר עמודים שחזרת עליהם בכל יום. התאריך הימני ביותר הוא הישן ביותר.</div></div>`}
+function doneList(){const seen=new Set(),l=[];for(const x of doneNow){const u=units(x.id)[x.k],key=x.id+x.k;if(x.t!==today()||seen.has(key)||!u||!u.h.length||u.h[u.h.length-1][0]!==today())continue;seen.add(key);l.push([x,u])}
+ return l.length?`<h2>בוצעו היום (${l.length})</h2><div class="list">${l.slice(0,20).map(([x,u])=>`<div class="card row"><div><b>${esc(title(x.id,[x.k]))}</b><div class="mute">החזרה הבאה: ${when(u.d)}</div></div><span class="done">✓</span></div>`).join('')}</div>`:''}
 const rateRow=(id,keys)=>{const u=units(id)[keys[0]];return `<div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="rate" data-id="${id}" data-k="${keys}" data-r="${r}">${l}<small>${when(dueIn(nextDays(u,r)[1]))}</small></button>`).join('')}</div><button class="skiprev" data-a="exempt" data-id="${id}" data-k="${keys}">אני זוכר היטב, בלי חזרות</button>`};
 const itemCard=(i,rate)=>`<div class="card"><div class="row"><div><h3>${esc(title(i.id,i.keys))}</h3><div class="mute">חזרה ${i.n+1} · ${when(i.d)}</div></div>
- <div class="row">${rate?`<button data-a="later" data-id="${i.id}" data-k="${i.keys}">דחה</button>`:''}<button data-a="open" data-id="${i.id}" data-daf="${parseInt(i.keys[0])}">פתח</button></div></div>${rate?rateRow(i.id,i.keys):''}</div>`;
-const goal=(l,v,g)=>`<div class="card"><div class="mute">${l}</div><div class="num">${v}</div><div class="mute">מתוך ${g} בשבוע</div><div class="bar"><i style="width:${Math.min(100,v/g*100)}%"></i></div></div>`;
+ <div class="row">${rate?`<button data-a="done" data-id="${i.id}" data-k="${i.keys}">עשיתי</button><button data-a="later" data-id="${i.id}" data-k="${i.keys}">דחה</button>`:''}<button data-a="open" data-id="${i.id}" data-daf="${parseInt(i.keys[0])}">פתח</button></div></div>${rate?rateRow(i.id,i.keys):''}</div>`;
+const goal=(l,v,g)=>g>0?`<div class="card"><div class="mute">${l}</div><div class="num" dir="ltr">${fmt(v)}</div><div class="mute">מתוך ${fmt(g)} בשבוע</div><div class="bar"><i style="width:${Math.min(100,v/g*100)}%"></i></div></div>`:`<div class="card"><div class="mute">${l}</div><div class="num" dir="ltr">${fmt(v)}</div><div class="mute">השבוע</div></div>`;
 const V={
 home(){const due=items().filter(i=>i.d<=today()),x=stats(),d=new Date();let hd='';try{hd=new Intl.DateTimeFormat('he-IL-u-ca-hebrew',{weekday:'long',day:'numeric',month:'long'}).format(d)}catch(e){}
  const left=due.reduce((n,i)=>n+i.keys.length,0),all=left+x.doneT,pct=all?Math.round(x.doneT/all*100):0;
  return `<div class="hero"><div class="row"><div><div class="mute">${hd} · ${d.toLocaleDateString('he-IL')}</div><h1>הסדר שלי</h1>
- <div>${!x.am?'עוד לא סימנת לימוד.':left?`<b>${left}</b> עמודים ממתינים לחזרה`:'אין חזרות שממתינות להיום.'}</div>${x.streak?`<span class="streak">${x.streak===1?'רצף של יום אחד':`רצף של ${x.streak} ימים`}</span>`:''}</div>
- <div class="ring" style="--p:${pct}" role="img" aria-label="בוצעו ${x.doneT} מתוך ${all} עמודים היום"><div>${x.doneT}/${all}<small>היום</small></div></div></div></div>
+ <div>${!x.am?'עוד לא סימנת לימוד.':left?`<b dir="ltr">${fmt(nU(left))}</b> ${wU()} ממתינים לחזרה`:'אין חזרות שממתינות להיום.'}</div>${x.streak?`<span class="streak">${x.streak===1?'רצף של יום אחד':`רצף של ${x.streak} ימים`}</span>`:''}</div>
+ ${(()=>{const t=S.settings.showOf?`${fmt(nU(x.doneT))}/${fmt(nU(all))}`:fmt(nU(x.doneT)),fs=t.length<=5?21:t.length<=7?16:t.length<=9?13:11;return `<div class="ring" style="--p:${pct}" role="img" aria-label="בוצעו ${fmt(nU(x.doneT))} ${S.settings.showOf?'מתוך '+fmt(nU(all))+' ':''}${wU()} היום"><div style="font-size:${fs}px"><span dir="ltr">${t}</span><small>היום</small></div></div>`})()}</div></div>
  ${!x.am&&!x.rev?'<div class="card"><h3>מתחילים כאן</h3><p>בוחרים מסכת, לוחצים על דף ומסמנים שלמדת אותו. החזרה הראשונה תופיע כאן ביום שנקבע.</p><a href="#learn"><button class="pri">בחירת מסכת ודף</button></a></div>':''}
  ${due.length?'<p><button class="pri" style="width:100%" data-a="session">התחל חזרה רצופה</button></p>':''}
  ${due.length?'<h2>המשימה הבאה</h2>'+itemCard(due[0],true)+(due.length>1?`<p><a href="#reviews"><button>לכל ${due.length} החזרות</button></a></p>`:''):''}
- ${CAN_STATS()&&!S.settings.share&&!S.settings.asked?shareCard():''}${planCard()}${x.am||S.settings.plan?nextCard():''}<h2>השבוע</h2><div class="tiles">${goal('דפים חדשים',x.newW,S.settings.goalNew)}${goal('חזרות על עמודים',x.revW,S.settings.goalRev)}</div>`},
-learn(){const t=tr(S.settings.cur),U=units(t[0]),all=amudim(t),n=all.filter(k=>U[k]).length;
- return `<div class="row"><h1>הלימוד שלי</h1><a href="#notes">מחברת חידושים</a></div><p><label><span>מסכת</span><select id="cur">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===t[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
- <div class="mute">${n} מתוך ${all.length} עמודים נלמדו</div><div class="bar"><i style="width:${n/all.length*100}%"></i></div>
+ ${CAN_STATS()&&!S.settings.share&&!S.settings.asked?shareCard():''}${planCard()}${x.am||S.settings.plan?nextCard():''}<h2>השבוע</h2><div class="tiles">${goal(wU()+' חדשים',UN()?x.newW*2:x.newW,UN()?S.settings.goalNew*2:S.settings.goalNew)}${goal('חזרות על '+wU(),nU(x.revW),nU(S.settings.goalRev))}</div>`},
+learn(){fixCur();if(!inDom().length)return `<h1>הלימוד שלי</h1>${noBooks()}`;const t=tr(S.settings.cur),U=units(t[0]),all=amudim(t),n=all.filter(k=>U[k]).length;
+ return `<div class="row"><h1>הלימוד שלי</h1><a href="#notes">מחברת חידושים</a></div>${domTabs()}<p><label><span>${S.settings.dom==='p'?'ספר':'מסכת'}</span><select id="cur">${inDom().map(x=>`<option value="${x[0]}" ${x[0]===t[0]?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label></p>
+ <div class="mute">${S.settings.showOf?`${fmt(nU(n))} מתוך ${fmt(nU(all.length))} ${wU()} נלמדו`:`${fmt(nU(n))} ${wU()} נלמדו`}</div><div class="bar"><i style="width:${n/all.length*100}%"></i></div>
  <div class="legend">${['לא נלמד','נלמד','ממתין לחזרה','שולט היטב'].map((l,i)=>`<span><b class="s${i}"></b>${l}</span>`).join('')}</div>
- ${chapters(t).map(c=>{const ks=keysOf(t,c.dafs),m=ks.filter(k=>!U[k]);return `${c.label?`<h2>${esc(c.label)}</h2><div class="row chead"><span class="mute">${ks.length-m.length} מתוך ${ks.length} עמודים נלמדו</span>${m.length?`<button data-a="learn" data-id="${t[0]}" data-k="${m}">למדתי את הפרק</button>`:'<span class="done">✓ הושלם</span>'}</div>`:''}
+ ${chapters(t).map(c=>{const ks=keysOf(t,c.dafs),m=ks.filter(k=>!U[k]);return `${c.label?`<h2>${esc(c.label)}</h2><div class="row chead"><span class="mute">${S.settings.showOf?`${fmt(nU(ks.length-m.length))} מתוך ${fmt(nU(ks.length))} ${wU()} נלמדו`:`${fmt(nU(ks.length-m.length))} ${wU()} נלמדו`}</span>${m.length?`<button data-a="learn" data-id="${t[0]}" data-k="${m}">למדתי את הפרק</button>`:'<span class="done">✓ הושלם</span>'}</div>`:''}
  <div class="grid">${c.dafs.map(d=>`<button class="daf" data-a="open" data-id="${t[0]}" data-daf="${d}" aria-label="דף ${heb(d)}">${['a','b'].map(s=>all.includes(d+s)?`<i class="s${status(U[d+s])}"></i>`:'<i></i>').join('')}<span>${heb(d)}</span></button>`).join('')}</div>`}).join('')}
  <h2>חזרתי על כמה דפים</h2><div class="card list"><label>מדף<input type="number" id="rfrom" min="2"></label><label>עד דף<input type="number" id="rto" min="2"></label>
  <div class="rate">${[['e','זכרתי היטב'],['m','זכרתי חלקית'],['h','שכחתי הרבה']].map(([r,l])=>`<button data-a="range" data-r="${r}">${l}</button>`).join('')}</div></div>
@@ -417,20 +452,23 @@ learn(){const t=tr(S.settings.cur),U=units(t[0]),all=amudim(t),n=all.filter(k=>U
  <div class="mute">החזרות הראשונות יתפזרו על פני הימים הבאים, 4 עמודים ביום.</div><label>אני זוכר אותם, בלי חזרות<input type="checkbox" id="bulkx"></label><button data-a="bulk">סמן כנלמדו</button></div>`},
 reviews(){const all=items(),T=today(),late=all.filter(i=>i.d<T),now=all.filter(i=>i.d===T),fut=all.filter(i=>i.d>T);
  const sec=(h,l,r)=>l.length?`<h2>${h} (${l.length})</h2><div class="list">${l.slice(0,60).map(i=>itemCard(i,r)).join('')}</div>${l.length>60?`<p class="mute">ועוד ${l.length-60}</p>`:''}`:'';
- return `<h1>חזרות</h1>${late.length>1?'<div class="card row" style="margin-top:12px"><div class="mute">הצטברו חזרות? אפשר לחלק אותן על כמה ימים.</div><button data-a="spread">פזר איחורים</button></div>':''}${all.length?'':'<p class="mute">אחרי שתסמן לימוד ראשון, החזרות יופיעו כאן.</p>'}${sec('באיחור',late,true)}${sec('להיום',now,true)}${sec('בהמשך',fut,false)}`},
+ return `<h1>חזרות</h1>${late.length>1?'<div class="card row" style="margin-top:12px"><div class="mute">הצטברו חזרות? אפשר לחלק אותן על כמה ימים.</div><button data-a="spread">פזר איחורים</button></div>':''}${all.length?'':'<p class="mute">אחרי שתסמן לימוד ראשון, החזרות יופיעו כאן.</p>'}${sec('באיחור',late,true)}${sec('להיום',now,true)}${doneList()}${sec('בהמשך',fut,false)}`},
 stats(){const x=stats(),tile=(v,l)=>`<div class="card"><div class="num">${v}</div><div class="mute">${l}</div></div>`;
  const per=tractates().map(t=>[t,Object.keys(units(t[0])).length,amudim(t).length]).filter(p=>p[1]);
  return `<h1>ההתקדמות שלי</h1><p></p><div class="tiles">${tile(x.am/2,'דפים שנלמדו')}${tile(x.rev,'חזרות על עמודים')}${tile(x.revM,'חזרות החודש')}${tile(x.streak,'ימי רצף')}${tile(x.sched?Math.round(x.ontime/x.sched*100)+'%':'–','חזרות בזמן')}${tile(x.am?(x.rev/x.am).toFixed(1):'–','ממוצע חזרות לעמוד')}${tile(x.good,'עמודים בשליטה טובה')}${tile(x.weak,'עמודים לחיזוק')}</div>
  <h2>14 הימים האחרונים</h2>${chart()}
  <h2>לפי מסכת</h2><div class="list">${per.length?per.map(([t,n,a])=>`<div class="card"><div class="row"><b>${esc(t[1])}</b><span class="mute">${n/2} דפים · ${Math.round(n/a*100)}%${n===a?' · הושלמה':''}</span></div><div class="bar"><i style="width:${n/a*100}%"></i></div></div>`).join(''):'<p class="mute">עדיין אין נתונים.</p>'}</div>`},
 read:readView,
+feedback(){if(!CAN_ACCT())return '<h1>משוב</h1><p class="mute">לא זמין בתצוגה הזו.</p>';
+ return `<h1>משוב ושיפורים</h1><p class="mute">מצאת תקלה או יש לך רעיון? כתוב כאן. ההודעה נשלחת למפתח.</p><div class="card list"><label>סוג<select id="fbt"><option value="idea">רעיון לשיפור</option><option value="bug">תקלה</option><option value="other">אחר</option></select></label><textarea id="fbx" maxlength="1000" rows="6" placeholder="מה היית רוצה לשפר או לתקן?" aria-label="הודעה" style="width:100%"></textarea><input id="fbc" maxlength="60" placeholder="שם או דרך ליצור קשר (לא חובה)" aria-label="יצירת קשר" style="width:100%"><button class="pri" data-a="fbsend">שליחה</button><div class="mute">ההודעה אנונימית, אלא אם תכתוב שם. אם מדובר בתקלה, כתוב באיזה מסך זה קרה ומה ניסית לעשות.</div></div>`},
 admin(){if(!CAN_STATS())return '<h1>ניהול</h1><p class="mute">לא זמין בתצוגה הזו.</p>';
  if(!adm.data)return `<h1>ניהול</h1><div class="card list"><input type="password" id="admkey" placeholder="סיסמת ניהול" aria-label="סיסמת ניהול" autocomplete="off" style="width:100%"><button class="pri" data-a="admgo" ${adm.loading?'disabled':''}>כניסה</button>${adm.loading?'<div class="mute">טוען…</div>':''}${adm.err?`<div style="color:#a62b3b">${esc(adm.err)}</div>`:''}</div><p><a href="#prefs">חזרה להגדרות</a></p>`;
  const d=adm.data,tile=(v,l)=>`<div class="card"><div class="num">${v}</div><div class="mute">${l}</div></div>`;
  return `<h1>ניהול</h1><p class="mute">הנתונים מהגיליון, מתעדכנים בכל שליחה של משתמשים.</p>
  <div class="tiles">${d.accts!=null?tile(d.accts,'חשבונות'):''}${tile(d.users,'משתפים סטטיסטיקה')}${tile(d.active,'פעילים בשבוע האחרון')}${tile(d.fresh,'הצטרפו השבוע')}${tile(d.am/2,'דפים שנלמדו (סה״כ)')}${tile(d.rev,'חזרות (סה״כ)')}</div>
  <h2>לפי מסכת</h2><div class="list">${d.t.length?d.t.map(x=>`<div class="card row"><b>${esc(x.name)}</b><span class="mute">${x.users} לומדים · ${x.amudim/2} דפים</span></div>`).join(''):'<p class="mute">עוד אין נתונים.</p>'}</div>
- <p class="mute">לפירוט לפי דף ולייצוא, פתח את הגיליון, לשונית Dafim.</p><button data-a="admout">יציאה</button>`},count:countView,
+ <h2>משוב (${(d.fb||[]).length})</h2><div class="list">${(d.fb||[]).length?d.fb.map(f=>`<div class="card"><div class="mute">${esc(f.d)} · ${esc(f.t)}${f.c?' · '+esc(f.c):''}${f.v?' · גרסה '+esc(f.v):''}</div><div style="white-space:pre-wrap;margin-top:4px">${esc(f.x)}</div></div>`).join(''):'<p class="mute">עוד אין משוב.</p>'}</div>
+ <p class="mute">לפירוט לפי דף ולייצוא, פתח את הגיליון, לשונית Dafim. כדי לסמן משוב כטופל, כתוב משהו בעמודה "טופל" בלשונית Feedback.</p><button data-a="admout">יציאה</button>`},count:countView,
 plan(){const p=S.settings.plan,id=p?p.id:S.settings.cur,t=tr(id);
  return `<h1>הספק בקיאות</h1><p class="mute">היעד מחושב לפי ימי לימוד עד התאריך שתבחר.</p><div class="card list">
  <label>מסכת<select id="pid">${tractates().map(x=>`<option value="${x[0]}" ${x[0]===id?'selected':''}>${esc(x[1])}</option>`).join('')}</select></label>
@@ -446,17 +484,20 @@ prefs(){const s=S.settings,t=tr(s.cur);
  <h2>מרווחי חזרה (ימים)</h2><input id="iv" dir="ltr" value="${s.iv.join(', ')}" aria-label="מרווחי חזרה" style="width:100%"><p class="mute">כל מרווח נספר מהחזרה הקודמת. "זכרתי היטב" מאריך אותו, "שכחתי הרבה" מקצר.</p>
  <h2>שבת</h2><div class="card"><label>בלי חזרות בשבת, והרצף לא נשבר<input type="checkbox" id="shabbat" ${s.shabbat?'checked':''}></label></div>
  <h2>השפעת הדירוג</h2><div class="card"><label>הדירוג "כמה זכרתי" משנה את מועד החזרה הבאה<input type="checkbox" id="adaptive" ${s.adaptive?'checked':''}></label><div class="mute">כשהאפשרות כבויה, החזרות נקבעות לפי המרווחים הקבועים בלבד. הדירוג עדיין נשמר לנתונים.</div></div>
- <h2>יעדים שבועיים</h2><div class="card list"><label>דפים חדשים<input type="number" id="goalNew" min="1" value="${s.goalNew}"></label><label>חזרות על עמודים<input type="number" id="goalRev" min="1" value="${s.goalRev}"></label></div>
- <h2>הוספת ספר או מסכת אישית</h2><div class="card list"><label>שם<input id="cname" maxlength="40"></label><label>מספר הדף האחרון<input type="number" id="cend" min="2" max="300"></label><button data-a="custom">הוסף</button></div>
+ <h2>תצוגה</h2><div class="card list"><label>יחידת ספירה<select id="unitSel"><option value="daf" ${!UN()?'selected':''}>דפים</option><option value="amud" ${UN()?'selected':''}>עמודים</option></select></label><label>להציג "מתוך כמה" בעיגול של היום<input type="checkbox" id="showOf" ${s.showOf?'checked':''}></label></div>
+ <h2>יעדים שבועיים</h2><div class="card list"><label>${wU()} חדשים<input type="number" id="goalNew" min="0" step="${UN()?1:.5}" value="${UN()?s.goalNew*2:s.goalNew}"></label><label>חזרות על ${wU()}<input type="number" id="goalRev" min="0" step="${UN()?1:.5}" value="${UN()?s.goalRev:s.goalRev/2}"></label><div class="mute">0 אומר בלי יעד, ואז יוצג רק המספר, בלי "מתוך".</div></div>
+ <h2>הוספת ספר או מסכת אישית</h2><div class="card list"><label>שם<input id="cname" maxlength="40"></label><label>מספר הדף האחרון<input type="number" id="cend" min="2" max="300"></label><button data-a="custom">הוסף</button>${s.custom.length?`<h3>הספרים שלי</h3>${s.custom.map(c=>`<div class="row"><span>${esc(c.name)}</span><button class="danger" data-a="delbook" data-id="${c.id}">${bookArm&&bookArm.id===c.id&&Date.now()-bookArm.t<5000?'לחץ שוב למחיקה':'מחק'}</button></div>`).join('')}<div class="mute">מחיקה מוחקת גם את כל הלימוד, החזרות וההערות של הספר.</div>`:''}</div>
  <h2>מחמאות</h2><div class="card"><label>להציג "שכוייח" אחרי לימוד וחזרה<input type="checkbox" id="praiseOn" ${s.praise?'checked':''}></label></div>
  <h2>איפוס</h2><div class="card list"><div class="mute">כדאי להוריד קובץ גיבוי לפני איפוס.</div><button class="danger" data-a="resetone">איפוס מסכת ${esc(t[1])}</button><button data-a="rsopen" aria-pressed="${rsOpen}">איפוס כמה מסכתות</button>${rsOpen?resetPicker():''}<button class="danger" data-a="resetall">איפוס כל הנתונים</button></div>
  ${CAN_STATS()?`<h2>שיתוף סטטיסטיקה אנונימית</h2><div class="card list"><label>אני מסכים לשתף סטטיסטיקה אנונימית<input type="checkbox" id="shareOn" ${s.share?'checked':''}></label><div class="mute">${shareText}</div></div>`:''}
+ ${CAN_ACCT()?'<h2>משוב ושיפורים</h2><div class="card row"><div class="mute">רעיון, בקשה או תקלה? כתוב למפתח.</div><button data-a="fbopen">שליחת משוב</button></div>':''}
+ ${remCard()}
  ${acctCard()}
- <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center" data-a="vertap">גרסה 18</p>`}};
+ <h2>גיבוי</h2><div class="card list"><div class="mute">${{cloud:'הנתונים נשמרים בחשבון שלך ובמכשיר הזה.',local:'כרגע הנתונים נשמרים רק בדפדפן הזה.',error:'השמירה לחשבון נכשלה. הנתונים נשמרים בדפדפן הזה, כדאי להוריד גיבוי.'}[store]}</div><button data-a="export">הורדת קובץ גיבוי</button><label>שחזור מקובץ<input type="file" id="imp" accept=".json,application/json"></label></div><p class="mute" style="text-align:center" data-a="vertap">גרסה 20</p>`}};
 
 const route=()=>V[location.hash.slice(1)]?location.hash.slice(1):'home';
 function render(){const a=document.activeElement;if(a&&app.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName))return;
- app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',read:'learn',plan:'home',admin:'prefs'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
+ app.innerHTML=V[route()]();$('nav').innerHTML=[['home','בית','M4 11l8-7 8 7M6 10v10h12V10'],['learn','לימוד','M12 6c-2-2-5-2-8-1v13c3-1 6-1 8 1 2-2 5-2 8-1V5c-3-1-6-1-8 1zM12 6v13'],['count','מניין','M9 4L7 20M17 4l-2 16M4 9h16M3 15h16'],['reviews','חזרות','M20 12a8 8 0 1 1-3-6M18 2v5h-5'],['stats','נתונים','M5 20v-7M12 20V4M19 20v-10'],['prefs','הגדרות','M4 7h10M18 7h2M4 17h2M10 17h10M16 4v6M8 14v6']].map(([k,l,p])=>`<a href="#${k}" ${({notes:'learn',read:'learn',plan:'home',admin:'prefs',feedback:'prefs'}[route()]||route())===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>${l}</a>`).join('')}
 
 /* ---- daf sheet ---- */
 let open=null,et;
@@ -526,6 +567,11 @@ document.addEventListener('click',async e=>{if(e.target.id==='veil'){open=null;r
  else if(a==='size'){half=b.dataset.v==='1';render()}
  else if(a==='sub'){sub=b.dataset.v==='1';render()}
  else if(a==='vertap'){if(!CAN_STATS())return;vt++;clearTimeout(vtt);vtt=setTimeout(()=>vt=0,3000);if(vt>=7){vt=0;adm.err='';location.hash='admin'}}
+ else if(a==='dom'){S.settings.dom=b.dataset.v;fixCur();touch('settings');render()}
+ else if(a==='delbook')delBook(b.dataset.id)
+ else if(a==='done')review(id,keys,'m')
+ else if(a==='fbopen')location.hash='feedback'
+ else if(a==='fbsend')sendFeedback()
  else if(a==='acreg')acctAuth('reg')
  else if(a==='aclogin')acctAuth('login')
  else if(a==='acsync')acctSync(true)
@@ -557,8 +603,8 @@ const isDate=s=>/^\d{4}-\d\d-\d\d$/.test(s);
 function cleanSet(x0){const set={...DEF,...x0};
  set.iv=(set.iv||[]).map(Number).filter(n=>n>=1);if(!set.iv.length)set.iv=DEF.iv;
  set.custom=(set.custom||[]).filter(c=>/^c\d+$/.test(c.id)&&c.end<=301).map(c=>({id:c.id,name:String(c.name),end:+c.end}));
- set.goalNew=+set.goalNew||5;set.shabbat=set.shabbat!==false;set.praise=set.praise!==false;set.adaptive=set.adaptive!==false;set.share=!!set.share;set.asked=!!set.asked;set.sid=/^[a-z0-9]{12,32}$/.test(set.sid)?set.sid:'';
- const q=set.plan;set.plan=q&&isDate(q.date)&&isDate(q.start)&&/^[a-z0-9]+$/.test(q.id)?{id:q.id,from:+q.from,to:+q.to,date:q.date,start:q.start,base:+q.base||0}:null;set.goalRev=+set.goalRev||20;set.u=+x0.u||0;return set}
+ const gn=(v,d)=>v==null||v===''||!(+v>=0)?d:+v;set.goalNew=gn(set.goalNew,5);set.unit=set.unit==='amud'?'amud':'daf';set.showOf=set.showOf!==false;set.dom=set.dom==='p'?'p':'g';set.shabbat=set.shabbat!==false;set.praise=set.praise!==false;set.adaptive=set.adaptive!==false;set.share=!!set.share;set.asked=!!set.asked;set.sid=/^[a-z0-9]{12,32}$/.test(set.sid)?set.sid:'';
+ const q=set.plan;set.plan=q&&isDate(q.date)&&isDate(q.start)&&/^[a-z0-9]+$/.test(q.id)?{id:q.id,from:+q.from,to:+q.to,date:q.date,start:q.start,base:+q.base||0}:null;set.goalRev=gn(set.goalRev,20);set.u=+x0.u||0;return set}
 function cleanDoc(doc){const U={};
  for(const[k,u]of Object.entries(doc.units||{}))if(/^\d+[ab]$/.test(k)&&isDate(u.l)&&isDate(u.d))U[k]={x:u.x?1:0,b:u.b?1:0,l:u.l,d:u.d,s:+u.s||0,n:String(u.n||''),h:(u.h||[]).filter(h=>isDate(h[0])).map(h=>[h[0],['e','m','h'].includes(h[1])?h[1]:'m',h[2]?1:0])};
  const c={};for(const[k,a]of Object.entries(doc.c||{}))if(/^\d+[ab]$/.test(k)&&Array.isArray(a))c[k]=a.filter(isDate);
@@ -579,12 +625,16 @@ document.addEventListener('change',async e=>{const t=e.target,s=S.settings;
  else if(t.id==='pid'){const d=dafim(tr(t.value));$('#pfrom').value=d[0];$('#pto').value=d[d.length-1]}
  else if(t.id==='ld'&&open)open.date=t.value||today();
  else if(t.id==='iv'){const v=t.value.split(/[,\s]+/).filter(Boolean).map(Number);if(v.length&&v.every(n=>Number.isInteger(n)&&n>0&&n<1000)){s.iv=v;touch('settings');toast('המרווחים נשמרו')}else toast('כתוב מספרים שלמים מופרדים בפסיקים.')}
- else if(t.id==='goalNew'||t.id==='goalRev'){s[t.id]=Math.max(1,Math.floor(+t.value)||1);touch('settings')}
+ else if(t.id==='goalNew'||t.id==='goalRev'){let v=Math.max(0,+t.value||0);v=UN()?Math.round(v):Math.round(v*2)/2;s[t.id]=t.id==='goalNew'?(UN()?v/2:v):(UN()?v:v*2);touch('settings')}
+ else if(t.id==='unitSel'){s.unit=t.value==='amud'?'amud':'daf';touch('settings');t.blur();render()}
+ else if(t.id==='showOf'){s.showOf=t.checked;touch('settings')}
+ else if(t.id==='remOn'){remSet({on:t.checked});if(t.checked&&canNative('askNotifications'))AndroidBridge.askNotifications();remPush()}
+ else if(t.id==='remT'){remSet({t:/^\d\d:\d\d$/.test(t.value)?t.value:'20:00'});remPush()}
  else if(t.dataset.note&&open){const U=units(open.id);for(const k of t.dataset.note.split(','))if(U[k])U[k].n=t.value.slice(0,500);touch(open.id)}
  else if(t.id==='imp'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(!x.settings||!x.m)throw 0;restore(x);t.blur();render();toast('הגיבוי שוחזר')}catch(z){toast('הקובץ אינו גיבוי תקין.')}}});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&open){open=null;drawSheet()}});
 addEventListener('hashchange',()=>{enter();if(route()!=='admin')adm.data=null;open=null;drawSheet();document.activeElement.blur();render();scrollTo(0,0)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();syncStats();acctSync(false)}});
 document.documentElement.lang='he';
-enter();render();cloud();setTimeout(()=>syncStats(),3000);setTimeout(()=>acctSync(false),2500);
+enter();render();cloud();setTimeout(()=>syncStats(),3000);setTimeout(()=>acctSync(false),2500);setTimeout(remPush,1500);
 </script>
